@@ -61,4 +61,6 @@ mpv obraz přes AirPlay poslat neumí, takže po otevření nabídky zařízení
 
 Přehrává [mpv](https://mpv.io) přes [MPVKit](https://github.com/mpvkit/MPVKit) (varianta LGPL).
 
-Licence knihoven třetích stran jsou ve složce `licence/`. Neoficiální projekt, není spojený s projektem Jellyfin ani se společností Apple.
+## Licence
+
+Kód Corefinu je pod licencí [MIT](LICENSE). Knihovny třetích stran mají vlastní licence (mpv a FFmpeg LGPL), najdeš je ve složce `licence/`. Neoficiální projekt, není spojený s projektem Jellyfin ani se společností Apple.

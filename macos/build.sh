@@ -12,7 +12,7 @@ cp Info.plist "$A/"
 rm -f "$A/MacOS/Corefin"   # přepsání na místě by shodilo běžící aplikaci
 cp "$BIN/Corefin" "$A/MacOS/"
 cp ../shared/*.json airplay-profile.json "$A/Resources/"
-rm -rf "$A/Resources/licence"; cp -R ../licence "$A/Resources/"
+rm -rf "$A/Resources/licence"; cp -R ../licence "$A/Resources/"; cp ../LICENSE "$A/Resources/licence/Corefin-MIT.txt"
 if [[ ! -f "$A/Resources/Icon.icns" || icon.swift -nt "$A/Resources/Icon.icns" ]]; then
   T=$(mktemp -d)/Icon.iconset; mkdir "$T"
   swift icon.swift "$T"; iconutil -c icns "$T" -o "$A/Resources/Icon.icns"

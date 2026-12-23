@@ -23,6 +23,9 @@ struct CorefinApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1120, height: 630)
         .commandsRemoved()
+        // Okno otevírá jen přehrávání, po startu by bylo prázdné.
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
 
         Settings { SettingsView().environment(app).environment(app.player) }
     }
