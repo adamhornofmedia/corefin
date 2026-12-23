@@ -1,0 +1,42 @@
+{
+ "_poznamka": "common platí všude, sekce macos/windows ho doplňují nebo přepisují",
+ "common": {
+  "vo": "gpu-next",
+  "hwdec": "auto-safe",
+  "idle": "yes",
+  "keep-open": "no",
+  "force-window": "no",
+  "osc": "no",
+  "osd-level": "0",
+  "input-default-bindings": "no",
+  "input-vo-keyboard": "no",
+  "ytdl": "no",
+  "config": "no",
+  "load-scripts": "no",
+  "cache": "yes",
+  "demuxer-max-bytes": "256MiB",
+  "demuxer-max-back-bytes": "128MiB",
+  "network-timeout": "30",
+  "audio-channels": "auto-safe",
+  "gapless-audio": "weak",
+  "sub-auto": "no",
+  "audio-file-auto": "no",
+  "volume-max": "130",
+  "target-colorspace-hint": "yes",
+  "deinterlace": "auto",
+  "stream-lavf-o": "reconnect=1,reconnect_streamed=1,reconnect_delay_max=5",
+  "hls-bitrate": "max"
+ },
+ "macos": {
+  "gpu-api": "vulkan",
+  "gpu-context": "moltenvk",
+  "hwdec": "videotoolbox",
+  "ao": "coreaudio"
+ },
+ "windows": {
+  "gpu-api": "d3d11",
+  "gpu-context": "d3d11",
+  "hwdec": "d3d11va",
+  "ao": "wasapi"
+ }
+}

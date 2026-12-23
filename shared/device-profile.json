@@ -1,0 +1,178 @@
+{
+ "Name": "Jellintosh",
+ "MaxStreamingBitrate": 1000000000,
+ "MaxStaticBitrate": 1000000000,
+ "MusicStreamingTranscodingBitrate": 320000,
+ "DirectPlayProfiles": [
+  {
+   "Type": "Video"
+  },
+  {
+   "Type": "Audio"
+  },
+  {
+   "Type": "Photo"
+  }
+ ],
+ "TranscodingProfiles": [
+  {
+   "Type": "Video",
+   "Container": "ts",
+   "Protocol": "hls",
+   "VideoCodec": "h264",
+   "AudioCodec": "aac,ac3,eac3,mp3",
+   "Context": "Streaming",
+   "MaxAudioChannels": "6",
+   "MinSegments": 2,
+   "BreakOnNonKeyFrames": false
+  },
+  {
+   "Type": "Audio",
+   "Container": "mp3",
+   "Protocol": "http",
+   "AudioCodec": "mp3",
+   "Context": "Streaming",
+   "MaxAudioChannels": "2"
+  }
+ ],
+ "ContainerProfiles": [],
+ "CodecProfiles": [],
+ "SubtitleProfiles": [
+  {
+   "Format": "srt",
+   "Method": "Embed"
+  },
+  {
+   "Format": "srt",
+   "Method": "External"
+  },
+  {
+   "Format": "subrip",
+   "Method": "Embed"
+  },
+  {
+   "Format": "subrip",
+   "Method": "External"
+  },
+  {
+   "Format": "ass",
+   "Method": "Embed"
+  },
+  {
+   "Format": "ass",
+   "Method": "External"
+  },
+  {
+   "Format": "ssa",
+   "Method": "Embed"
+  },
+  {
+   "Format": "ssa",
+   "Method": "External"
+  },
+  {
+   "Format": "vtt",
+   "Method": "Embed"
+  },
+  {
+   "Format": "vtt",
+   "Method": "External"
+  },
+  {
+   "Format": "webvtt",
+   "Method": "Embed"
+  },
+  {
+   "Format": "webvtt",
+   "Method": "External"
+  },
+  {
+   "Format": "mov_text",
+   "Method": "Embed"
+  },
+  {
+   "Format": "mov_text",
+   "Method": "External"
+  },
+  {
+   "Format": "text",
+   "Method": "Embed"
+  },
+  {
+   "Format": "text",
+   "Method": "External"
+  },
+  {
+   "Format": "ttml",
+   "Method": "Embed"
+  },
+  {
+   "Format": "ttml",
+   "Method": "External"
+  },
+  {
+   "Format": "smi",
+   "Method": "Embed"
+  },
+  {
+   "Format": "smi",
+   "Method": "External"
+  },
+  {
+   "Format": "sub",
+   "Method": "Embed"
+  },
+  {
+   "Format": "sub",
+   "Method": "External"
+  },
+  {
+   "Format": "microdvd",
+   "Method": "Embed"
+  },
+  {
+   "Format": "microdvd",
+   "Method": "External"
+  },
+  {
+   "Format": "pgs",
+   "Method": "Embed"
+  },
+  {
+   "Format": "pgs",
+   "Method": "External"
+  },
+  {
+   "Format": "pgssub",
+   "Method": "Embed"
+  },
+  {
+   "Format": "pgssub",
+   "Method": "External"
+  },
+  {
+   "Format": "dvdsub",
+   "Method": "Embed"
+  },
+  {
+   "Format": "dvdsub",
+   "Method": "External"
+  },
+  {
+   "Format": "dvbsub",
+   "Method": "Embed"
+  },
+  {
+   "Format": "dvbsub",
+   "Method": "External"
+  },
+  {
+   "Format": "xsub",
+   "Method": "Embed"
+  },
+  {
+   "Format": "xsub",
+   "Method": "External"
+  }
+ ]
+}

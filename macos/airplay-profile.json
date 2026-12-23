@@ -1,0 +1,42 @@
+{
+ "Name": "Jellintosh AirPlay",
+ "MaxStreamingBitrate": 1000000000,
+ "MaxStaticBitrate": 1000000000,
+ "DirectPlayProfiles": [],
+ "TranscodingProfiles": [
+  {
+   "Type": "Video",
+   "Container": "mp4",
+   "Protocol": "hls",
+   "VideoCodec": "h264,hevc",
+   "AudioCodec": "aac,ac3,eac3",
+   "Context": "Streaming",
+   "MaxAudioChannels": "6",
+   "MinSegments": 2,
+   "BreakOnNonKeyFrames": false
+  }
+ ],
+ "ContainerProfiles": [],
+ "CodecProfiles": [
+  {
+   "Type": "Video",
+   "Codec": "h264",
+   "Conditions": [
+    { "Condition": "LessThanEqual", "Property": "VideoBitDepth", "Value": "8", "IsRequired": false },
+    { "Condition": "LessThanEqual", "Property": "VideoLevel", "Value": "52", "IsRequired": false },
+    { "Condition": "NotEquals", "Property": "IsInterlaced", "Value": "true", "IsRequired": false }
+   ]
+  },
+  {
+   "Type": "Video",
+   "Codec": "hevc",
+   "Conditions": [
+    { "Condition": "EqualsAny", "Property": "VideoProfile", "Value": "main|main 10", "IsRequired": false },
+    { "Condition": "NotEquals", "Property": "IsInterlaced", "Value": "true", "IsRequired": false }
+   ]
+  }
+ ],
+ "SubtitleProfiles": [
+  { "Format": "vtt", "Method": "Hls" }
+ ]
+}

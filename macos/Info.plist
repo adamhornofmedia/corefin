@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Jellintosh</string>
+<key>CFBundleDisplayName</key><string>Jellintosh</string>
+<!-- Původní jméno aplikace. Neměnit, visí na něm uložené účty. --><key>CFBundleIdentifier</key><string>dev.hornof.promitacka</string>
+<key>CFBundleExecutable</key><string>Jellintosh</string>
+<key>CFBundleIconFile</key><string>Icon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleDevelopmentRegion</key><string>cs</string>
+<key>CFBundleLocalizations</key><array><string>cs</string></array>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.entertainment</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>Jellintosh hledá a přehrává z Jellyfin serveru ve tvé síti.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+</dict></plist>
