@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import JellyfinCore
 
-private let id = DeviceIdentity(client: "Jellintosh", device: "Mac \"X\"", deviceId: "d1", version: "1")
+private let id = DeviceIdentity(client: "Corefin", device: "Mac \"X\"", deviceId: "d1", version: "1")
 private let c = JellyfinClient(baseURL: URL(string: "https://doma.example/jf/")!, identity: id, token: "TAJNE", userId: "u")
 private func decode<T: Decodable>(_ s: String, _: T.Type = T.self) throws -> T { try JellyfinClient.decoder.decode(T.self, from: Data(s.utf8)) }
 

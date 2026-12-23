@@ -28,9 +28,9 @@ struct LoginView: View {
         .task {
             // Přihlášení pro vývoj, nikam se neukládá.
             let e = ProcessInfo.processInfo.environment
-            guard let s = e["JELLINTOSH_SERVER"], let u = e["JELLINTOSH_USER"] else { return }
+            guard let s = e["COREFIN_SERVER"], let u = e["COREFIN_USER"] else { return }
             await connect(s)
-            if let server { await login(server.client, server.info, u, e["JELLINTOSH_PASSWORD"] ?? "", remember: false) }
+            if let server { await login(server.client, server.info, u, e["COREFIN_PASSWORD"] ?? "", remember: false) }
         }
         .onDisappear { quickTask?.cancel() }
     }

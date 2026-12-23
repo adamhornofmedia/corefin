@@ -42,7 +42,7 @@ final class AppModel {
     var alert: String?
     let player = Player()
 
-    static let identity = DeviceIdentity(client: "Jellintosh", device: Host.current().localizedName ?? "Mac", deviceId: deviceId,
+    static let identity = DeviceIdentity(client: "Corefin", device: Host.current().localizedName ?? "Mac", deviceId: deviceId,
                                          version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")
     private static let deviceId: String = {
         if let s = UserDefaults.standard.string(forKey: "deviceId") { return s }
@@ -54,7 +54,7 @@ final class AppModel {
     init() {
         player.app = self
         if let d = UserDefaults.standard.data(forKey: "accounts") { accounts = (try? JSONDecoder().decode([Account].self, from: d)) ?? [] }
-        if ProcessInfo.processInfo.environment["JELLINTOSH_SERVER"] == nil,
+        if ProcessInfo.processInfo.environment["COREFIN_SERVER"] == nil,
            let last = UserDefaults.standard.string(forKey: "lastAccount"), let a = accounts.first(where: { $0.id == last }) { open(a) }
     }
 

@@ -85,7 +85,7 @@ final class Player {
             if let a = c.audioLanguagePreference, !a.isEmpty { o["alang"] = a }
             if let s = c.subtitleLanguagePreference, !s.isEmpty { o["slang"] = s }
         }
-        guard let e = MPVEngine(options: o.sorted { $0.key < $1.key }, logPath: ProcessInfo.processInfo.environment["JELLINTOSH_LOG"]) else {
+        guard let e = MPVEngine(options: o.sorted { $0.key < $1.key }, logPath: ProcessInfo.processInfo.environment["COREFIN_LOG"]) else {
             error = "Přehrávač se nepodařilo spustit."
             return nil
         }

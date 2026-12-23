@@ -159,7 +159,7 @@ struct TitleView: View {
                 let data = try await c.raw("GET", "/Items/\(item.id)/Download")
                 let ext = item.path.map { ($0.replacingOccurrences(of: "\\", with: "/") as NSString).pathExtension } ?? item.container ?? "epub"
                 let safe = item.title.components(separatedBy: CharacterSet(charactersIn: "/:\\")).joined(separator: "-")
-                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Jellintosh-knihy", isDirectory: true)
+                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Corefin-knihy", isDirectory: true)
                 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                 // Přípona přichází ze serveru; otevřít se smí jen dokument, ne spustitelný soubor.
                 guard ["epub", "pdf", "cbz", "cbr", "cb7", "cbt", "mobi", "azw", "azw3", "fb2", "txt"].contains(ext.lowercased()) else {

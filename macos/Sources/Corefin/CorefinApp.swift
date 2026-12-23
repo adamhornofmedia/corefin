@@ -3,12 +3,12 @@ import JellyfinCore
 import SwiftUI
 
 @main
-struct JellintoshApp: App {
+struct CorefinApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @LocalState private var app = AppModel()
 
     var body: some Scene {
-        Window("Jellintosh", id: "main") {
+        Window("Corefin", id: "main") {
             RootView().environment(app).environment(app.player)
                 .frame(minWidth: 820, minHeight: 520)
                 .onAppear { delegate.app = app }

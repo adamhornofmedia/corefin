@@ -1,5 +1,5 @@
 {
- "_poznamka": "common platí všude, sekce macos/windows ho doplňují nebo přepisují",
+ "_poznamka": "sekce macos doplňuje nebo přepisuje common",
  "common": {
   "vo": "gpu-next",
   "hwdec": "auto-safe",
@@ -32,11 +32,5 @@
   "gpu-context": "moltenvk",
   "hwdec": "videotoolbox",
   "ao": "coreaudio"
- },
- "windows": {
-  "gpu-api": "d3d11",
-  "gpu-context": "d3d11",
-  "hwdec": "d3d11va",
-  "ao": "wasapi"
  }
 }
