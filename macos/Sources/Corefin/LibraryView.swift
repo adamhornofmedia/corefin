@@ -14,7 +14,7 @@ struct LibraryView: View {
         case "musicvideos": ItemGrid(title: library.title, query: ["parentId": id, "recursive": "true", "includeItemTypes": "MusicVideo"])
         case "music":
             VStack(spacing: 0) {
-                Picker("", selection: $tab) { ForEach(["Alba", "Umělci", "Skladby"], id: \.self) { Text($0) } }
+                Picker("", selection: $tab) { Text("Alba").tag("Alba"); Text("Umělci").tag("Umělci"); Text("Skladby").tag("Skladby") }
                     .pickerStyle(.segmented).labelsHidden().frame(width: 280).padding(.vertical, 10)
                 switch tab {
                 case "Umělci": ItemGrid(title: library.title, query: ["parentId": id], sortable: false, artists: true).id(tab)
@@ -24,7 +24,7 @@ struct LibraryView: View {
             }
         case "books":
             VStack(spacing: 0) {
-                Picker("", selection: $bookTab) { ForEach(["Knihy", "Podle složek"], id: \.self) { Text($0) } }
+                Picker("", selection: $bookTab) { Text("Knihy").tag("Knihy"); Text("Podle složek").tag("Podle složek") }
                     .pickerStyle(.segmented).labelsHidden().frame(width: 240).padding(.vertical, 10)
                 if bookTab == "Knihy" {
                     ItemGrid(title: library.title, query: ["parentId": id, "recursive": "true", "includeItemTypes": "Book,AudioBook", "fields": "PrimaryImageAspectRatio,People,Path"],

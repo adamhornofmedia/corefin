@@ -5,7 +5,9 @@ struct LiveTVView: View {
     @LocalState private var tab = "Kanály"
     var body: some View {
         VStack(spacing: 0) {
-            Picker("", selection: $tab) { ForEach(["Kanály", "Program", "Nahrávky", "Plán nahrávání"], id: \.self) { Text($0) } }
+            Picker("", selection: $tab) { 
+                Text("Kanály").tag("Kanály"); Text("Program").tag("Program"); Text("Nahrávky").tag("Nahrávky"); Text("Plán nahrávání").tag("Plán nahrávání")
+            }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 440).padding(.vertical, 10)
             switch tab {
             case "Program": GuideView()
@@ -32,7 +34,7 @@ struct ChannelCard: View {
                 RemoteImage(url: app.client?.poster(channel, width: 200), symbol: channel.symbol, fit: true).frame(width: 64, height: 48)
                 VStack(alignment: .leading, spacing: 3) {
                     Text([channel.channelNo, channel.name].compactMap { $0 }.joined(separator: "  ")).font(.headline).lineLimit(1)
-                    Text(p?.name ?? "Bez programu").foregroundStyle(.secondary).lineLimit(1)
+                    Text(p?.name ?? String(localized: "Bez programu")).foregroundStyle(.secondary).lineLimit(1)
                     if let p, let v = p.progress() {
                         ProgressView(value: v).help("\(p.startDate?.hm ?? "")–\(p.endDate?.hm ?? "")")
                     }
@@ -94,7 +96,7 @@ struct GuideView: View {
                 Button { start -= span } label: { Image(systemName: "chevron.left") }.tip("Dřív")
                 Button("Teď") { start = Self.halfHour(Date()) }
                 Button { start += span } label: { Image(systemName: "chevron.right") }.tip("Později")
-                DatePicker("", selection: Binding { start } set: { start = Self.halfHour($0) }).labelsHidden().environment(\.locale, Locale(identifier: "cs_CZ"))
+                DatePicker("", selection: Binding { start } set: { start = Self.halfHour($0) }).labelsHidden()
                 Spacer()
             }.padding(.horizontal, 24).padding(.bottom, 10)
             Loader([AnyHashable(start), AnyHashable(reload)]) { [start, span] c in
@@ -189,7 +191,7 @@ struct ProgramDetail: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(program.title).font(.title.bold())
             if let e = program.episodeTitle { Text(e).font(.title3) }
-            Text([program.channelName, program.startDate?.dayAndTime, program.endDate.map { "do \($0.hm)" }].compactMap { $0 }.joined(separator: "  ·  ")).foregroundStyle(.secondary)
+            Text([program.channelName, program.startDate?.dayAndTime, program.endDate.map { String(localized: "do \($0.hm)") }].compactMap { $0 }.joined(separator: "  ·  ")).foregroundStyle(.secondary)
             if let o = program.overview { ScrollView { Text(o).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }.frame(maxHeight: 220) }
             HStack {
                 if let v = program.progress(), v > 0, v < 1 {
@@ -259,7 +261,7 @@ struct TimersView: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(x.name ?? "").font(.headline)
-                            Text([x.channelName, x.startDate?.dayAndTime, x.endDate.map { "do \($0.hm)" }].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
+                            Text([x.channelName, x.startDate?.dayAndTime, x.endDate.map { String(localized: "do \($0.hm)") }].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
                         }
                         Spacer()
                         if app.user?.policy?.enableLiveTvManagement == true {

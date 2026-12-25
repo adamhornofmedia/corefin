@@ -129,14 +129,14 @@ final class MPVEngine {
         return list.compactMap { t in
             guard let k = (t["type"] as? String).flatMap(Track.Kind.init), let id = t["id"] as? Int64, t["albumart"] as? Bool != true else { return nil }
             let lang = t["lang"] as? String
-            let name = lang.flatMap { Locale(identifier: "cs").localizedString(forLanguageCode: $0) }
+            let name = lang.flatMap { Locale.current.localizedString(forLanguageCode: $0) }
             var parts = [name, t["title"] as? String].compactMap { $0 }
-            if parts.isEmpty { parts = ["Stopa \(id)"] }
+            if parts.isEmpty { parts = [String(localized: "Stopa \(id)")] }
             if k == .audio, let c = t["codec"] as? String {
-                let ch = (t["demux-channel-count"] as? Int64).map { $0 == 6 ? "5.1" : $0 == 8 ? "7.1" : $0 == 2 ? "stereo" : $0 == 1 ? "mono" : "\($0) kan." }
+                let ch = (t["demux-channel-count"] as? Int64).map { $0 == 6 ? "5.1" : $0 == 8 ? "7.1" : $0 == 2 ? "stereo" : $0 == 1 ? "mono" : String(localized: "\($0) kan.") }
                 parts.append([c.uppercased(), ch].compactMap { $0 }.joined(separator: " "))
             }
-            if k == .sub, t["forced"] as? Bool == true { parts.append("vynucené") }
+            if k == .sub, t["forced"] as? Bool == true { parts.append(String(localized: "vynucené")) }
             return Track(kind: k, mpvId: Int(id), title: parts.joined(separator: " · "), language: lang,
                          selected: t["selected"] as? Bool ?? false, external: t["external"] as? Bool ?? false)
         }

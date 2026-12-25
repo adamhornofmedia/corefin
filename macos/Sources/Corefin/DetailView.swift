@@ -44,7 +44,7 @@ struct TitleView: View {
         .navigationTitle(item.type == "Episode" ? item.seriesName ?? item.title : item.title)
     }
 
-    private func related(_ title: String, _ load: @escaping (JellyfinClient) async throws -> [Item]) -> some View {
+    private func related(_ title: LocalizedStringKey, _ load: @escaping (JellyfinClient) async throws -> [Item]) -> some View {
         Loader(item.id, load: load) { Shelf(title: title, items: $0) }
     }
 
@@ -83,7 +83,7 @@ struct TitleView: View {
         if let y = item.productionYear { p.append(String(y)) }
         if let s = item.seconds, item.type != "Series" { p.append(runtime(s)) }
         if let r = item.officialRating { p.append(r) }
-        if let r = item.communityRating { p.append("★ " + r.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "cs")))) }
+        if let r = item.communityRating { p.append("★ " + r.formatted(.number.precision(.fractionLength(1)).locale(.current))) }
         return p.joined(separator: "  ·  ")
     }
 
@@ -140,7 +140,7 @@ struct TitleView: View {
             }.padding(.horizontal, 24)
         }
     }
-    @ViewBuilder private func row(_ t: String, _ s: [MediaStream]) -> some View {
+    @ViewBuilder private func row(_ t: LocalizedStringKey, _ s: [MediaStream]) -> some View {
         if !s.isEmpty {
             HStack(alignment: .top) {
                 Text(t).foregroundStyle(.secondary).frame(width: 64, alignment: .leading)
@@ -163,7 +163,7 @@ struct TitleView: View {
                 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                 // Přípona přichází ze serveru; otevřít se smí jen dokument, ne spustitelný soubor.
                 guard ["epub", "pdf", "cbz", "cbr", "cb7", "cbt", "mobi", "azw", "azw3", "fb2", "txt"].contains(ext.lowercased()) else {
-                    app.alert = "Formát knihy „\(ext)“ aplikace neotevírá."
+                    app.alert = String(localized: "Formát knihy „\(ext)“ aplikace neotevírá.")
                     return
                 }
                 let f = dir.appendingPathComponent(safe).appendingPathExtension(ext.lowercased())
@@ -244,7 +244,7 @@ struct AlbumView: View {
                             if let a = item.albumArtists?.first, let id = a.id {
                                 Button(a.name ?? "") { app.run { c in app.path.append(.item(try await c.item(id))) } }.buttonStyle(.link).font(.title3)
                             }
-                            Text([item.productionYear.map(String.init), "skladeb: \(tracks.count)", runtime(tracks.compactMap(\.seconds).reduce(0, +))].compactMap { $0 }.joined(separator: "  ·  ")).foregroundStyle(.secondary)
+                            Text([item.productionYear.map(String.init), String(localized: "skladeb: \(tracks.count)"), runtime(tracks.compactMap(\.seconds).reduce(0, +))].compactMap { $0 }.joined(separator: "  ·  ")).foregroundStyle(.secondary)
                             HStack {
                                 Button { player.play(tracks) } label: { Label("Přehrát", systemImage: "play.fill") }.buttonStyle(.borderedProminent)
                                 Button { player.play(tracks.shuffled()) } label: { Label("Zamíchat", systemImage: "shuffle") }

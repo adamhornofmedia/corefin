@@ -56,7 +56,7 @@ struct AudioDevice: Hashable {
 }
 
 struct SettingsView: View {
-    static let qualities: [(String, Int?)] = [("Originál (bez omezení)", nil), ("20 Mb/s", 20_000_000), ("10 Mb/s", 10_000_000), ("6 Mb/s", 6_000_000), ("3 Mb/s", 3_000_000), ("1,5 Mb/s", 1_500_000)]
+    static let qualities: [(LocalizedStringKey, Int?)] = [("Originál (bez omezení)", nil), ("20 Mb/s", 20_000_000), ("10 Mb/s", 10_000_000), ("6 Mb/s", 6_000_000), ("3 Mb/s", 3_000_000), ("1,5 Mb/s", 1_500_000)]
     var body: some View {
         TabView {
             PlaybackSettings().tabItem { Label("Přehrávání", systemImage: "play.rectangle") }
@@ -70,8 +70,8 @@ struct SettingsView: View {
 }
 
 private struct Note: View {
-    let text: String
-    init(_ t: String) { text = t }
+    let text: LocalizedStringKey
+    init(_ t: LocalizedStringKey) { text = t }
     var body: some View { Text(text).font(.caption).foregroundStyle(.secondary) }
 }
 
@@ -99,8 +99,8 @@ private struct PlaybackSettings: View {
                 Toggle("Otevírat video na celou obrazovku", isOn: $openFullscreen)
             }
             Section("Nejvyšší datový tok") {
-                Picker("Na tomhle Macu", selection: $player.maxBitrate) { ForEach(SettingsView.qualities, id: \.0) { Text($0.0).tag($0.1) } }
-                Picker("Přes AirPlay", selection: $airPlayBitrate) { ForEach(SettingsView.qualities, id: \.0) { Text($0.0).tag($0.1 ?? 0) } }
+                Picker("Na tomhle Macu", selection: $player.maxBitrate) { ForEach(SettingsView.qualities, id: \.1) { Text($0.0).tag($0.1) } }
+                Picker("Přes AirPlay", selection: $airPlayBitrate) { ForEach(SettingsView.qualities, id: \.1) { Text($0.0).tag($0.1 ?? 0) } }
                 Note("Omezení se hodí na pomalém připojení nebo slabé Wi-Fi. Server pak video převádí.")
             }
         }
@@ -113,7 +113,7 @@ private struct SubtitleSettings: View {
     @AppStorage("subColor") private var color = "#FFFFFF"
     @AppStorage("subBox") private var box = false
     @AppStorage("subPos") private var pos = 100.0
-    static let colors: [(String, String, Color)] = [("Bílá", "#FFFFFF", .white), ("Žlutá", "#FFE14D", Color(red: 1, green: 0.88, blue: 0.3)), ("Světle šedá", "#C8C8C8", Color(white: 0.78))]
+    static let colors: [(LocalizedStringKey, String, Color)] = [("Bílá", "#FFFFFF", .white), ("Žlutá", "#FFE14D", Color(red: 1, green: 0.88, blue: 0.3)), ("Světle šedá", "#C8C8C8", Color(white: 0.78))]
     var body: some View {
         Form {
             Section {
@@ -160,17 +160,17 @@ private struct LanguageSettings: View {
             guard let all = try? await app.client?.cultures() else { return }
             languages = Self.common.compactMap { two in
                 all.first { $0.twoLetterISOLanguageName == two }.flatMap { c in
-                    c.threeLetterISOLanguageName.map { ($0, Locale(identifier: "cs").localizedString(forLanguageCode: two) ?? c.name ?? two) }
+                    c.threeLetterISOLanguageName.map { ($0, Locale.current.localizedString(forLanguageCode: two) ?? c.name ?? two) }
                 }
             }
         }
     }
-    private func picker(_ t: String, _ now: String?, none: String, key: String) -> some View {
+    private func picker(_ t: LocalizedStringKey, _ now: String?, none: LocalizedStringKey, key: String) -> some View {
         let v = now ?? ""
         return Picker(t, selection: Binding { v } set: { app.setServerPreference(key, $0) }) {
             Text(none).tag("")
             ForEach(languages, id: \.code) { Text($0.name).tag($0.code) }
-            if !v.isEmpty, !languages.contains(where: { $0.code == v }) { Text(Locale(identifier: "cs").localizedString(forLanguageCode: v) ?? v).tag(v) }
+            if !v.isEmpty, !languages.contains(where: { $0.code == v }) { Text(Locale.current.localizedString(forLanguageCode: v) ?? v).tag(v) }
         }
     }
 }

@@ -12,10 +12,10 @@ public enum JellyfinError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .badAddress: "Adresa serveru není platná."
-        case .notJellyfin: "Na této adrese Jellyfin neodpovídá. Zkontroluj adresu a jestli server běží."
-        case .unauthorized: "Server přihlášení odmítl. Zkontroluj jméno a heslo, nebo se přihlas znovu."
-        case .http(let c, let p): "Server vrátil chybu \(c) (\(p))."
+        case .badAddress: String(localized: "Adresa serveru není platná.")
+        case .notJellyfin: String(localized: "Na této adrese Jellyfin neodpovídá. Zkontroluj adresu a jestli server běží.")
+        case .unauthorized: String(localized: "Server přihlášení odmítl. Zkontroluj jméno a heslo, nebo se přihlas znovu.")
+        case .http(let c, let p): String(localized: "Server vrátil chybu \(c) (\(p)).")
         case .playback(let s): s
         }
     }
@@ -189,7 +189,7 @@ public struct JellyfinClient: Sendable {
     /// Změní jednu volbu účtu. Server ukládá nastavení vcelku, ostatní hodnoty se mu proto vrací tak, jak přišly.
     public func setPreference(_ key: String, _ value: any Sendable) async throws {
         let me = try JSONSerialization.jsonObject(with: await raw("GET", "/Users/Me")) as? [String: Any]
-        guard var c = me?["Configuration"] as? [String: Any] else { throw JellyfinError.playback("Server neposlal nastavení účtu.") }
+        guard var c = me?["Configuration"] as? [String: Any] else { throw JellyfinError.playback(String(localized: "Server neposlal nastavení účtu.")) }
         c[key] = value
         try await raw("POST", "/Users/Configuration", ["userId": userId], json: c)
     }

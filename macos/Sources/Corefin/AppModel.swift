@@ -62,7 +62,7 @@ final class AppModel {
     var libraries: [Item] { views.filter { $0.collectionType != "livetv" } }
 
     func open(_ a: Account) {
-        guard let t = Keychain.read(a.id) else { alert = "Přihlášení k serveru \(a.serverName) se nenašlo, přihlas se prosím znovu."; return }
+        guard let t = Keychain.read(a.id) else { alert = String(localized: "Přihlášení k serveru \(a.serverName) se nenašlo, přihlas se prosím znovu."); return }
         activate(a, token: t)
     }
 
@@ -96,7 +96,7 @@ final class AppModel {
             (user, views) = try await (u, v)
             refreshToken += 1
         } catch JellyfinError.unauthorized {
-            alert = "Přihlášení vypršelo. Přihlas se prosím znovu."
+            alert = String(localized: "Přihlášení vypršelo. Přihlas se prosím znovu.")
             if let a = account { forget(a) }
         } catch { connectionError = error.localizedDescription }
     }
@@ -138,7 +138,7 @@ final class AppModel {
         preferenceTask = Task {
             await previous?.value
             do { try await client.setPreference(key, value) } catch {
-                alert = "Nastavení se nepodařilo uložit na server. " + error.localizedDescription
+                alert = String(localized: "Nastavení se nepodařilo uložit na server. \(error.localizedDescription)")
                 if let u = try? await client.me(), self.client?.userId == client.userId { user = u }
             }
         }
@@ -181,7 +181,7 @@ final class AppModel {
             case "Series":
                 var first = try await c.nextUp(seriesId: i.id).first
                 if first == nil { first = try await c.episodes(i.id).first }
-                guard let first else { throw JellyfinError.playback("Seriál zatím nemá žádné díly.") }
+                guard let first else { throw JellyfinError.playback(String(localized: "Seriál zatím nemá žádné díly.")) }
                 self.play(first)
             case "Season":
                 let eps = try await c.episodes(i.seriesId ?? i.id, seasonId: i.id)
@@ -195,7 +195,7 @@ final class AppModel {
             default:
                 if i.isContainer {
                     let list = try await self.playable(in: i, c)
-                    guard !list.isEmpty else { throw JellyfinError.playback("Tady není nic k přehrání.") }
+                    guard !list.isEmpty else { throw JellyfinError.playback(String(localized: "Tady není nic k přehrání.")) }
                     self.player.play(list)
                 } else { self.player.play([i], from: at) }
             }
@@ -205,7 +205,7 @@ final class AppModel {
     func shuffle(_ i: Item) {
         run { c in
             let list = try await self.playable(in: i, c).shuffled()
-            guard !list.isEmpty else { throw JellyfinError.playback("Tady není nic k přehrání.") }
+            guard !list.isEmpty else { throw JellyfinError.playback(String(localized: "Tady není nic k přehrání.")) }
             self.player.play(list)
         }
     }

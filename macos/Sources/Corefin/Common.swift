@@ -86,18 +86,18 @@ func runtime(_ s: Double) -> String {
     return m >= 60 ? "\(m / 60) h \(m % 60) min" : "\(max(1, m)) min"
 }
 extension Date {
-    var hm: String { formatted(Date.FormatStyle(locale: Locale(identifier: "cs_CZ")).hour().minute()) }
+    var hm: String { formatted(Date.FormatStyle(locale: .current).hour().minute()) }
     var dayAndTime: String {
         let c = Calendar.current
-        let day = c.isDateInToday(self) ? "dnes" : c.isDateInTomorrow(self) ? "zítra" : c.isDateInYesterday(self) ? "včera"
-            : formatted(Date.FormatStyle(locale: Locale(identifier: "cs_CZ")).weekday(.abbreviated).day().month())
+        let day = c.isDateInToday(self) ? String(localized: "dnes") : c.isDateInTomorrow(self) ? String(localized: "zítra") : c.isDateInYesterday(self) ? String(localized: "včera")
+            : formatted(Date.FormatStyle(locale: .current).weekday(.abbreviated).day().month())
         return "\(day) \(hm)"
     }
 }
 
 extension View {
     /// Popisek tlačítka s ikonou, stejný pro myš i VoiceOver.
-    func tip(_ t: String) -> some View { help(t).accessibilityLabel(t) }
+    func tip(_ t: LocalizedStringKey) -> some View { help(t).accessibilityLabel(t) }
 }
 
 struct ItemMenu: View {
@@ -172,7 +172,7 @@ struct Card: View {
 }
 
 struct Shelf: View {
-    let title: String
+    let title: LocalizedStringKey
     let items: [Item]
     var shape: CardShape?
     var playsDirectly = false

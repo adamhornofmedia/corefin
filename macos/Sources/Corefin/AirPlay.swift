@@ -48,13 +48,13 @@ final class AirPlayOutput {
             },
             nc.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: i, queue: .main) { [weak self] n in
                 let e = n.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
-                MainActor.assumeIsolated { self?.onEvent?(.ended(error: e?.localizedDescription ?? "přenos se přerušil")) }
+                MainActor.assumeIsolated { self?.onEvent?(.ended(error: e?.localizedDescription ?? String(localized: "přenos se přerušil"))) }
             },
         ]
         timeout = Task { [weak self] in
             try? await Task.sleep(for: .seconds(45))
             guard let self, !Task.isCancelled, !self.ready else { return }
-            self.onEvent?(.ended(error: "stream se nenačetl včas"))
+            self.onEvent?(.ended(error: String(localized: "stream se nenačetl včas")))
         }
         player.replaceCurrentItem(with: i)
     }
@@ -81,7 +81,7 @@ final class AirPlayOutput {
     private static func time(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale: 600) }
 
     private func itemStatus(_ i: AVPlayerItem, subtitles: Bool) {
-        if i.status == .failed { onEvent?(.ended(error: i.error?.localizedDescription ?? "neznámá chyba")); return }
+        if i.status == .failed { onEvent?(.ended(error: i.error?.localizedDescription ?? String(localized: "neznámá chyba"))); return }
         guard i.status == .readyToPlay, !ready else { return }
         ready = true
         timeout?.cancel()

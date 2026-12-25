@@ -44,10 +44,10 @@ struct LoginView: View {
         if !app.accounts.isEmpty || !found.isEmpty {
             VStack(spacing: 6) {
                 ForEach(app.accounts) { a in
-                    row("\(a.userName) na \(a.serverName)", a.serverURL.host ?? "", "person.crop.circle") { app.open(a) }
+                    row(String(localized: "\(a.userName) na \(a.serverName)"), a.serverURL.host ?? "", "person.crop.circle") { app.open(a) }
                         .contextMenu { Button("Zapomenout", role: .destructive) { app.forget(a) } }
                 }
-                ForEach(found, id: \.id) { f in row(f.name, "v této síti", "server.rack") { go(f.address) } }
+                ForEach(found, id: \.id) { f in row(f.name, String(localized: "v této síti"), "server.rack") { go(f.address) } }
             }
         }
         Button("Vyzkoušet na veřejném demu Jellyfinu") {
@@ -111,7 +111,7 @@ struct LoginView: View {
                         return
                     }
                 }
-            } catch { if !Task.isCancelled { self.error = "Quick Connect se nepovedl: \(error.localizedDescription)" } }
+            } catch { if !Task.isCancelled { self.error = String(localized: "Quick Connect se nepovedl: \(error.localizedDescription)") } }
             code = nil
         }
     }

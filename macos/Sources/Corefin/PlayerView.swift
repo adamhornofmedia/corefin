@@ -68,7 +68,7 @@ struct PlayerView: View {
             if player.isVideo { player.stop() }
         }
         .onChange(of: player.current?.id) { wake() }
-        .navigationTitle(player.current?.title ?? "Přehrávač")
+        .navigationTitle(player.current?.title ?? String(localized: "Přehrávač"))
     }
 
     private func wake() {
@@ -125,7 +125,7 @@ struct PlayerView: View {
     }
 
     private func skip(_ s: MediaSegment) -> some View {
-        let t = ["Intro": "Přeskočit úvod", "Recap": "Přeskočit shrnutí", "Outro": "Přeskočit titulky", "Commercial": "Přeskočit reklamu"][s.type ?? ""] ?? "Přeskočit"
+        let t: LocalizedStringKey = ["Intro": "Přeskočit úvod", "Recap": "Přeskočit shrnutí", "Outro": "Přeskočit titulky", "Commercial": "Přeskočit reklamu"][s.type ?? ""] ?? "Přeskočit"
         return Button(t) { player.skip(s) }
             .controlSize(.extraLarge).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(.trailing, 28).padding(.bottom, 120)
     }
@@ -184,36 +184,36 @@ struct PlayerView: View {
         }.font(.title3)
     }
 
-    private func icon(_ s: String, _ help: String, _ f: @escaping () -> Void) -> some View {
+    private func icon(_ s: String, _ help: LocalizedStringKey, _ f: @escaping () -> Void) -> some View {
         Button(action: f) { Image(systemName: s).frame(minWidth: 24, minHeight: 24).contentShape(.rect) }.tip(help)
     }
-    private func menu<C: View>(_ s: String, _ help: String, @ViewBuilder _ c: () -> C) -> some View {
+    private func menu<C: View>(_ s: String, _ help: LocalizedStringKey, @ViewBuilder _ c: () -> C) -> some View {
         Menu(content: c) { Image(systemName: s) }.menuStyle(.button).menuIndicator(.hidden).fixedSize().tip(help)
     }
 
-    private func check(_ t: String, _ on: Bool, _ f: @escaping () -> Void) -> some View {
-        Toggle(t, isOn: Binding { on } set: { _ in f() })
+    private func check(_ t: Text, _ on: Bool, _ f: @escaping () -> Void) -> some View {
+        Toggle(isOn: Binding { on } set: { _ in f() }) { t }
     }
 
     @ViewBuilder private var audioMenu: some View {
         let server = (player.plan?.source.mediaStreams ?? []).filter { $0.type == "Audio" }
         menu("waveform", "Zvuk") {
             if player.isTranscoding {
-                ForEach(server, id: \.index) { s in Button(s.displayTitle ?? "Stopa \(s.index)") { player.selectServerStream(audio: s.index) } }
+                ForEach(server, id: \.index) { s in Button(s.displayTitle ?? String(localized: "Stopa \(s.index)")) { player.selectServerStream(audio: s.index) } }
             } else {
-                ForEach(player.tracks.filter { $0.kind == .audio }) { t in check(t.title, t.selected) { player.select(.audio, t.mpvId) } }
+                ForEach(player.tracks.filter { $0.kind == .audio }) { t in check(Text(t.title), t.selected) { player.select(.audio, t.mpvId) } }
             }
         }
     }
     @ViewBuilder private var subtitleMenu: some View {
         let t = player.tracks.filter { $0.kind == .sub }
         menu("captions.bubble", "Titulky") {
-            check("Vypnuté", !t.contains(where: \.selected)) { player.select(.sub, nil) }
-            ForEach(t) { x in check(x.title, x.selected) { player.select(.sub, x.mpvId) } }
+            check(Text("Vypnuté"), !t.contains(where: \.selected)) { player.select(.sub, nil) }
+            ForEach(t) { x in check(Text(x.title), x.selected) { player.select(.sub, x.mpvId) } }
             if player.isTranscoding {
                 let shown = Set(player.plan?.subtitles.map(\.index) ?? [])
                 ForEach((player.plan?.source.mediaStreams ?? []).filter { $0.type == "Subtitle" && !shown.contains($0.index) }, id: \.index) { s in
-                    Button("\(s.displayTitle ?? "Titulky") (vypálit do obrazu)") { player.selectServerStream(subtitle: s.index) }
+                    Button("\(s.displayTitle ?? String(localized: "Titulky")) (vypálit do obrazu)") { player.selectServerStream(subtitle: s.index) }
                 }
             }
             Divider()
@@ -226,22 +226,22 @@ struct PlayerView: View {
     private var airPlaySubtitleMenu: some View {
         let now = player.serverSubtitle
         return menu("captions.bubble", "Titulky") {
-            check("Vypnuté", now == nil) { player.selectServerStream(subtitle: -1) }
+            check(Text("Vypnuté"), now == nil) { player.selectServerStream(subtitle: -1) }
             ForEach((player.plan?.source.mediaStreams ?? []).filter { $0.type == "Subtitle" }, id: \.index) { s in
-                check(s.displayTitle ?? "Titulky", s.index == now) { player.selectServerStream(subtitle: s.index) }
+                check(Text(s.displayTitle ?? String(localized: "Titulky")), s.index == now) { player.selectServerStream(subtitle: s.index) }
             }
         }
     }
     private var settingsMenu: some View {
         menu("gearshape", "Nastavení přehrávání") {
-            Menu("Kvalita") { ForEach(SettingsView.qualities, id: \.0) { q in check(q.0, player.quality == q.1) { player.setQuality(q.1) } } }
+            Menu("Kvalita") { ForEach(SettingsView.qualities, id: \.1) { q in check(Text(q.0), player.quality == q.1) { player.setQuality(q.1) } } }
             if !player.isLive {
-                Menu("Rychlost") { ForEach([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], id: \.self) { r in check(r.formatted(.number.locale(Locale(identifier: "cs"))) + "×", player.rate == r) { player.rate = r } } }
+                Menu("Rychlost") { ForEach([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], id: \.self) { r in check(Text(r.formatted(.number) + "×"), player.rate == r) { player.rate = r } } }
                 if let c = player.details?.chapters, !c.isEmpty {
                     Menu("Kapitoly") { ForEach(c, id: \.self) { x in let s = Double(x.startPositionTicks) / ticksPerSecond; Button("\(clock(s))  \(x.name ?? "")") { player.seek(to: s) } } }
                 }
                 if let v = player.details?.mediaSources, v.count > 1 {
-                    Menu("Verze") { ForEach(v, id: \.self) { s in check(s.name ?? "Verze", s.id == player.plan?.source.id) { if let id = s.id { player.play(version: id) } } } }
+                    Menu("Verze") { ForEach(v, id: \.self) { s in check(Text(s.name ?? String(localized: "Verze")), s.id == player.plan?.source.id) { if let id = s.id { player.play(version: id) } } } }
                 }
             }
             if !player.airPlay { Menu("Poměr stran") {

@@ -207,7 +207,7 @@ public struct Item: Codable, Hashable, Identifiable, Sendable {
 }
 
 extension Item {
-    public var title: String { name ?? "Bez názvu" }
+    public var title: String { name ?? String(localized: "Bez názvu") }
     public var isAudio: Bool { mediaType == "Audio" || type == "Audio" || type == "AudioBook" }
     public var isChannel: Bool { type == "TvChannel" || type == "LiveTvChannel" }
     public var isProgram: Bool { type == "Program" || type == "LiveTvProgram" }

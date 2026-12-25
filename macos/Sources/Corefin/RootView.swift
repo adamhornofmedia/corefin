@@ -136,14 +136,17 @@ struct HomeView: View {
     }
 }
 
+/// Výsledky jednoho druhu, id je typ položky.
+struct ItemGroup: Identifiable { var id: String; var title: LocalizedStringKey; var items: [Item] }
+
 struct SearchView: View {
     @Environment(AppModel.self) private var app
     @LocalState private var text = ""
-    @LocalState private var groups: [(String, [Item])] = []
+    @LocalState private var groups: [ItemGroup] = []
     @LocalState private var searching = false
     @LocalState private var error: String?
     @FocusState private var focused: Bool
-    static let kinds = [("Filmy", "Movie"), ("Seriály", "Series"), ("Díly", "Episode"), ("Kanály", "TvChannel"), ("Pořady v TV", "Program"), ("Alba", "MusicAlbum"),
+    static let kinds: [(title: LocalizedStringKey, type: String)] = [("Filmy", "Movie"), ("Seriály", "Series"), ("Díly", "Episode"), ("Kanály", "TvChannel"), ("Pořady v TV", "Program"), ("Alba", "MusicAlbum"),
                         ("Umělci", "MusicArtist"), ("Skladby", "Audio"), ("Videa", "Video,MusicVideo"), ("Kolekce", "BoxSet"), ("Playlisty", "Playlist"),
                         ("Knihy", "Book,AudioBook"), ("Fotky", "Photo,PhotoAlbum"), ("Lidé", "Person")]
 
@@ -159,7 +162,7 @@ struct SearchView: View {
                 if let error { ContentUnavailableView("Hledání selhalo", systemImage: "wifi.exclamationmark", description: Text(error)) }
                 else if text.count > 1, !searching { ContentUnavailableView.search(text: text) } else { Spacer() }
             } else {
-                ScrollView { VStack(alignment: .leading, spacing: 28) { ForEach(groups, id: \.0) { Shelf(title: $0.0, items: $0.1) } }.padding(.bottom, 20) }
+                ScrollView { VStack(alignment: .leading, spacing: 28) { ForEach(groups) { Shelf(title: $0.title, items: $0.items) } }.padding(.bottom, 20) }
             }
         }
         .navigationTitle("Hledat")
@@ -188,7 +191,7 @@ struct SearchView: View {
                 }
             }
             if Task.isCancelled { return }
-            groups = Self.kinds.enumerated().compactMap { n, k in out[n].flatMap { $0.isEmpty ? nil : (k.0, $0) } }
+            groups = Self.kinds.enumerated().compactMap { n, k in out[n].flatMap { $0.isEmpty ? nil : ItemGroup(id: k.type, title: k.title, items: $0) } }
             error = groups.isEmpty ? failed : nil
             searching = false
         }
@@ -199,14 +202,14 @@ struct FavoritesView: View {
     @Environment(AppModel.self) private var app
     var body: some View {
         Loader(app.refreshToken) { c in
-            var out: [(String, [Item])] = []
+            var out: [ItemGroup] = []
             for (title, type) in SearchView.kinds where !["Person", "Program", "TvChannel"].contains(type) {
-                out.append((title, try await c.items(["filters": "IsFavorite", "recursive": "true", "includeItemTypes": type, "sortBy": "SortName", "limit": "60"]).items))
+                out.append(ItemGroup(id: type, title: title, items: try await c.items(["filters": "IsFavorite", "recursive": "true", "includeItemTypes": type, "sortBy": "SortName", "limit": "60"]).items))
             }
-            return out.filter { !$0.1.isEmpty }
+            return out.filter { !$0.items.isEmpty }
         } content: { g in
             if g.isEmpty { ContentUnavailableView("Zatím nic oblíbeného", systemImage: "heart", description: Text("Klikni na srdce u filmu, seriálu nebo alba.")) }
-            else { ScrollView { VStack(alignment: .leading, spacing: 28) { ForEach(g, id: \.0) { Shelf(title: $0.0, items: $0.1) } }.padding(.vertical, 20) } }
+            else { ScrollView { VStack(alignment: .leading, spacing: 28) { ForEach(g) { Shelf(title: $0.title, items: $0.items) } }.padding(.vertical, 20) } }
         }.navigationTitle("Oblíbené")
     }
 }

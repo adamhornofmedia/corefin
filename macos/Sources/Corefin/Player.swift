@@ -72,7 +72,7 @@ final class Player {
         func resource(_ name: String) -> Data? { Bundle.main.url(forResource: name, withExtension: "json").flatMap { try? Data(contentsOf: $0) } }
         guard let p = resource("device-profile"), let raw = resource("mpv-options"),
               let all = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] else {
-            error = "V aplikaci chybí nastavení přehrávače. Sestav ji znovu skriptem build.sh."
+            error = String(localized: "V aplikaci chybí nastavení přehrávače. Sestav ji znovu skriptem build.sh.")
             return nil
         }
         profile = p
@@ -86,7 +86,7 @@ final class Player {
             if let s = c.subtitleLanguagePreference, !s.isEmpty { o["slang"] = s }
         }
         guard let e = MPVEngine(options: o.sorted { $0.key < $1.key }, logPath: ProcessInfo.processInfo.environment["COREFIN_LOG"]) else {
-            error = "Přehrávač se nepodařilo spustit."
+            error = String(localized: "Přehrávač se nepodařilo spustit.")
             return nil
         }
         e.onEvent = { [weak self] ev in MainActor.assumeIsolated { self?.handle(ev) } }
@@ -164,7 +164,7 @@ final class Player {
         if isVideo { videoOpen = true } else { airPlay = false }
         let viaAirPlay = airPlay
         if viaAirPlay, JellyfinClient.isLoopback(client.baseURL) {
-            fail("Server je připojený přes adresu tohoto Macu (\(client.baseURL.host ?? "localhost")), na tu se televize nedostane. Přihlas se k němu přes jeho adresu v síti.")
+            fail(String(localized: "Server je připojený přes adresu tohoto Macu (\(client.baseURL.host ?? "localhost")), na tu se televize nedostane. Přihlas se k němu přes jeho adresu v síti."))
             return
         }
         keepAwake(true)
@@ -251,12 +251,12 @@ final class Player {
                     open(at: isLive ? 0 : at, sourceId: isLive ? nil : src, transcode: true)
                 } else {
                     finishCurrent()
-                    fail(airPlay ? "Přes AirPlay se to nepodařilo přehrát (\(err)). Televize si video stahuje sama, takže musí na server vidět (VPN ani Tailscale tohoto Macu jí nepomůže)."
-                                 : "Tohle se nepodařilo přehrát (\(err)).")
+                    fail(airPlay ? String(localized: "Přes AirPlay se to nepodařilo přehrát (\(err)). Televize si video stahuje sama, takže musí na server vidět (VPN ani Tailscale tohoto Macu jí nepomůže).")
+                                 : String(localized: "Tohle se nepodařilo přehrát (\(err))."))
                 }
             } else if isLive {
                 finishCurrent()
-                fail("Vysílání skončilo nebo vypadl signál.")
+                fail(String(localized: "Vysílání skončilo nebo vypadl signál."))
             } else {
                 position = duration
                 finishCurrent()
@@ -449,7 +449,7 @@ final class Player {
 
     private func keepAwake(_ on: Bool) {
         if on, activity == nil {
-            activity = ProcessInfo.processInfo.beginActivity(options: isVideo && !airPlay ? [.idleDisplaySleepDisabled, .userInitiated] : [.userInitiated], reason: "Přehrávání")
+            activity = ProcessInfo.processInfo.beginActivity(options: isVideo && !airPlay ? [.idleDisplaySleepDisabled, .userInitiated] : [.userInitiated], reason: String(localized: "Přehrávání"))
         } else if !on, let a = activity {
             ProcessInfo.processInfo.endActivity(a)
             activity = nil

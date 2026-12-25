@@ -2,7 +2,7 @@
 
 Nativní klient [Jellyfinu](https://jellyfin.org) pro macOS, napsaný ve SwiftUI.
 
-*A native Jellyfin client for macOS. The interface is in Czech for now.*
+*A native Jellyfin client for macOS. The interface is available in English, Czech, Polish and Slovak and follows your system language.*
 
 - **Filmy, seriály, videa:** pokračování od uložené pozice, další díl, kapitoly, náhledy scén, přeskočení úvodu, titulky a zvukové stopy, HDR
 - **Živá TV:** kanály, programová mřížka, nahrávání pořadů i celých sérií, plán nahrávání, přepínání šipkami
@@ -10,6 +10,7 @@ Nativní klient [Jellyfinu](https://jellyfin.org) pro macOS, napsaný ve SwiftUI
 - **AirPlay** videa a živé TV do televize (tlačítko v přehrávači)
 - **Fotky** v aplikaci, **knihy** s obálkami a autory, otevírají se ve výchozí čtečce
 - Přihlášení heslem i přes Quick Connect, víc účtů, hledání serveru v síti
+- Rozhraní česky, anglicky, polsky a slovensky
 
 ## Instalace
 
@@ -30,6 +31,12 @@ Stačí Command Line Tools, Xcode není potřeba.
     ./test.sh           # testy jádra
 
 Aplikace je podepsaná jen lokálně. Na cizím Macu ji macOS napoprvé zablokuje, povolí se v Nastavení → Soukromí a zabezpečení.
+
+## Jazyky
+
+Jazyk se řídí systémem, při jiném jazyce se použije angličtina. Jen pro Corefin ho změníš v Nastavení systému → Obecné → Jazyk a oblast → Aplikace.
+
+Překlady jsou v `macos/Resources/*.lproj`, klíčem je český text. `./preklady.sh` ohlídá, že nic nechybí.
 
 ## Ovládání přehrávače
 

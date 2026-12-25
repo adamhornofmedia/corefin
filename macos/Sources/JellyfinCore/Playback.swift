@@ -41,17 +41,17 @@ extension JellyfinClient {
         let info = try Self.decoder.decode(PlaybackInfo.self, from: await raw("POST", "/Items/\(item.id)/PlaybackInfo", json: body))
         if let e = info.errorCode { throw JellyfinError.playback(Self.explain(e)) }
         guard let s = info.mediaSources.first(where: { $0.id == o.mediaSourceId }) ?? info.mediaSources.first else {
-            throw JellyfinError.playback("Server k této položce nemá žádný soubor ani stream.")
+            throw JellyfinError.playback(String(localized: "Server k této položce nemá žádný soubor ani stream."))
         }
         return try makePlan(item: item, source: s, session: info.playSessionId, forceTranscode: o.forceTranscode || o.hlsOnly)
     }
 
     static func explain(_ code: String) -> String {
         switch code {
-        case "NotAllowed": "Tento účet nemá povolené přehrávání této položky."
-        case "NoCompatibleStream": "Server nenašel stream, který by šel přehrát."
-        case "RateLimitExceeded": "Je využitý maximální počet současných streamů nebo tunerů."
-        default: "Server přehrání odmítl (\(code))."
+        case "NotAllowed": String(localized: "Tento účet nemá povolené přehrávání této položky.")
+        case "NoCompatibleStream": String(localized: "Server nenašel stream, který by šel přehrát.")
+        case "RateLimitExceeded": String(localized: "Je využitý maximální počet současných streamů nebo tunerů.")
+        default: String(localized: "Server přehrání odmítl (\(code)).")
         }
     }
 
@@ -62,7 +62,7 @@ extension JellyfinClient {
             guard m.type == "Subtitle", m.deliveryMethod == "External", let d = m.deliveryUrl, let u = resolve(d) else { return nil }
             // Při přímém přehrávání už vložené titulky v souboru jsou.
             if direct && m.isExternal != true { return nil }
-            return .init(url: u, title: m.displayTitle ?? m.title ?? "Titulky", language: m.language, index: m.index)
+            return .init(url: u, title: m.displayTitle ?? m.title ?? String(localized: "Titulky"), language: m.language, index: m.index)
         }
         if direct {
             // HLS playlist nejde protáhnout přes /stream (relativní segmenty), bere se přímo ze zdroje.
@@ -78,7 +78,7 @@ extension JellyfinClient {
                               source: s, playSessionId: session, subtitles: subs)
         }
         guard let t = s.transcodingUrl, let u = resolve(t) else {
-            throw JellyfinError.playback("Server tuto položku neumí poslat ani převést. Účet možná nemá povolené překódování.")
+            throw JellyfinError.playback(String(localized: "Server tuto položku neumí poslat ani převést. Účet možná nemá povolené překódování."))
         }
         return StreamPlan(url: u, method: .transcode, headers: own, source: s, playSessionId: session, subtitles: subs)
     }
