@@ -80,7 +80,7 @@ public struct JellyfinClient: Sendable {
     }
 
     @discardableResult
-    public func raw(_ method: String, _ path: String, _ query: Query = [:], json: Any? = nil, body: Data? = nil) async throws -> Data {
+    public func raw(_ method: String, _ path: String, _ query: Query = [:], json: Any? = nil, body: Data? = nil, type: String = "application/json") async throws -> Data {
         var r = URLRequest(url: url(path, query))
         r.httpMethod = method
         r.setValue(authorization, forHTTPHeaderField: "Authorization")
@@ -88,7 +88,7 @@ public struct JellyfinClient: Sendable {
         if let json {
             r.httpBody = try JSONSerialization.data(withJSONObject: json)
         } else if let body { r.httpBody = body }
-        if r.httpBody != nil { r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        if r.httpBody != nil { r.setValue(type, forHTTPHeaderField: "Content-Type") }
         let (data, resp) = try await Self.session.data(for: r)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         if code == 401 { throw JellyfinError.unauthorized }
@@ -239,6 +239,98 @@ public struct JellyfinClient: Sendable {
     }
     public func setPlayed(_ id: String, _ on: Bool) async throws -> UserData {
         try Self.decoder.decode(UserData.self, from: await raw(on ? "POST" : "DELETE", "/UserPlayedItems/\(id)", ["userId": userId]))
+    }
+
+    // MARK: Kolekce
+
+    public func collections() async throws -> [Item] {
+        try await items(["recursive": "true", "includeItemTypes": "BoxSet", "sortBy": "SortName"]).items
+    }
+    struct Created: Decodable { var id: String }
+    /// Id jdou v adrese, dlouhý výběr se proto posílá po částech.
+    static func chunks(_ ids: [String]) -> [String] {
+        stride(from: 0, to: ids.count, by: 50).map { ids[$0..<min($0 + 50, ids.count)].joined(separator: ",") }
+    }
+    /// Vrátí id nové kolekce.
+    @discardableResult
+    public func createCollection(_ name: String, ids: [String] = []) async throws -> String {
+        let parts = Self.chunks(ids)
+        let id = try Self.decoder.decode(Created.self, from: await raw("POST", "/Collections", ["name": name, "ids": parts.first])).id
+        for p in parts.dropFirst() { try await raw("POST", "/Collections/\(id)/Items", ["ids": p]) }
+        return id
+    }
+    public func setInCollection(_ collectionId: String, ids: [String], _ on: Bool) async throws {
+        for p in Self.chunks(ids) { try await raw(on ? "POST" : "DELETE", "/Collections/\(collectionId)/Items", ["ids": p]) }
+    }
+    public func deleteCollection(_ i: Item) async throws {
+        guard i.isDeletableCollection else { throw JellyfinError.playback(String(localized: "Tuhle kolekci nejde bezpečně smazat.")) }
+        try await raw("DELETE", "/Items/\(i.id)")
+    }
+    /// Přejmenuje položku na serveru (jen správce). Název se zamkne, aby ho nepřepsala metadata.
+    public func rename(_ id: String, to name: String) async throws {
+        guard var o = try JSONSerialization.jsonObject(with: await raw("GET", "/Items/\(id)", ["userId": userId])) as? [String: Any] else { return }
+        o["Name"] = name
+        o["LockedFields"] = Array(Set((o["LockedFields"] as? [String] ?? []) + ["Name"]))
+        try await raw("POST", "/Items/\(id)", json: o)
+    }
+    /// Server chce obrázek jako base64 v těle požadavku.
+    public func setCover(_ id: String, jpeg: Data) async throws {
+        try await raw("POST", "/Items/\(id)/Images/Primary", body: jpeg.base64EncodedData(), type: "image/jpeg")
+    }
+
+    // MARK: Playlisty
+
+    public func playlists() async throws -> [Item] {
+        try await items(["recursive": "true", "includeItemTypes": "Playlist", "sortBy": "SortName"]).items
+    }
+    public func playlistItems(_ id: String) async throws -> [Item] {
+        try await get("/Playlists/\(id)/Items", ["userId": userId, "fields": Self.listFields], as: ItemsResult<Item>.self).items
+    }
+    /// Seriály a alba server sám rozepíše na díly a skladby.
+    @discardableResult
+    public func createPlaylist(_ name: String, ids: [String] = []) async throws -> String {
+        try Self.decoder.decode(Created.self, from: await raw("POST", "/Playlists", json: ["Name": name, "Ids": ids, "UserId": userId, "IsPublic": false])).id
+    }
+    public func addToPlaylist(_ id: String, ids: [String]) async throws {
+        for p in Self.chunks(ids) { try await raw("POST", "/Playlists/\(id)/Items", ["ids": p, "userId": userId]) }
+    }
+    public func removeFromPlaylist(_ id: String, entries: [String]) async throws {
+        for p in Self.chunks(entries) { try await raw("DELETE", "/Playlists/\(id)/Items", ["entryIds": p]) }
+    }
+    public func movePlaylistItem(_ id: String, entry: String, to index: Int) async throws {
+        try await raw("POST", "/Playlists/\(id)/Items/\(entry)/Move/\(index)")
+    }
+    public func renamePlaylist(_ id: String, to name: String) async throws { try await raw("POST", "/Playlists/\(id)", json: ["Name": name]) }
+    public func canEditPlaylist(_ id: String) async -> Bool {
+        struct R: Decodable { var canEdit: Bool }
+        return (try? await get("/Playlists/\(id)/Users/\(userId)", as: R.self).canEdit) ?? false
+    }
+
+    // MARK: Filtry
+
+    public func filters(parentId: String, types: String) async throws -> LibraryFilters {
+        try await get("/Items/Filters2", ["userId": userId, "parentId": parentId, "includeItemTypes": types, "recursive": "true"])
+    }
+
+    // MARK: Pozice
+
+    public func userData(_ id: String) async throws -> UserData { try await get("/UserItems/\(id)/UserData", ["userId": userId]) }
+    /// Uloží pozici z přehrávání bez připojení.
+    public func setPosition(_ id: String, ticks: Int64, at date: Date) async throws {
+        try await raw("POST", "/UserItems/\(id)/UserData", ["userId": userId], json: ["PlaybackPositionTicks": ticks, "Played": false, "LastPlayedDate": Self.isoString(date)])
+    }
+    public func setPlayed(_ id: String, at date: Date) async throws {
+        try await raw("POST", "/UserPlayedItems/\(id)", ["userId": userId, "datePlayed": Self.isoString(date)])
+    }
+
+    // MARK: Stahování
+
+    public func downloadRequest(_ id: String) -> URLRequest { request(url("/Items/\(id)/Download")) }
+    public func request(_ u: URL) -> URLRequest {
+        var r = URLRequest(url: u)
+        // Token jen vlastnímu serveru.
+        if u.host == baseURL.host, u.port == baseURL.port { r.setValue(authorization, forHTTPHeaderField: "Authorization") }
+        return r
     }
 
     // MARK: Živá TV

@@ -5,6 +5,13 @@ Nativní klient [Jellyfinu](https://jellyfin.org) pro macOS, napsaný ve SwiftUI
 *A native Jellyfin client for macOS. The interface is available in English, Czech, Polish and Slovak and follows your system language.*
 
 - **Filmy, seriály, videa:** pokračování od uložené pozice, další díl, kapitoly, náhledy scén, přeskočení úvodu, titulky a zvukové stopy, HDR
+- **Kolekce:** zakládání, přidávání a odebírání titulů, přejmenování, vlastní obálka, mazání (podle práv účtu na serveru)
+- **Playlisty:** zakládání, řazení, přidávání a odebírání skladeb i videí
+- **Knihovny:** filtr podle žánru, období, jazyka zvuku a titulků, 4K a HDR, hromadné akce s víc položkami
+- **Stahování** filmů, dílů a hudby do Macu. Hrají i bez připojení a pozice se serveru předá, až bude dostupný
+- **Společné sledování** (SyncPlay): stejný obraz ve stejnou chvíli s ostatními účty na serveru
+- **Ovládání na dálku:** Corefin ovládá jiná zařízení s Jellyfinem a ona můžou ovládat jeho (jde vypnout v Nastavení)
+- **Obraz v obraze:** malé okno nad ostatními aplikacemi
 - **Živá TV:** kanály, programová mřížka, nahrávání pořadů i celých sérií, plán nahrávání, přepínání šipkami
 - **Hudba:** alba, umělci, skladby, playlisty, fronta, texty, mediální klávesy
 - **AirPlay** videa a živé TV do televize (tlačítko v přehrávači)
@@ -40,7 +47,7 @@ Překlady jsou v `macos/Resources/*.lproj`, klíčem je český text. `./preklad
 
 ## Ovládání přehrávače
 
-mezerník pauza · ← → skok (délka v Nastavení) · ↑ ↓ hlasitost, u TV kanály · F celá obrazovka · M ztlumit · S přeskočit úvod · N/P další/předchozí · Esc zavřít
+mezerník pauza · ← → skok (délka v Nastavení) · ↑ ↓ hlasitost, u TV kanály · F celá obrazovka · O obraz v obraze · M ztlumit · S přeskočit úvod · N/P další/předchozí · Esc zavřít
 
 ## AirPlay
 
@@ -49,6 +56,13 @@ mpv obraz přes AirPlay poslat neumí, takže po otevření nabídky zařízení
 - Televize si stream stahuje ze serveru sama. Musí na něj vidět a dostane v adrese přihlašovací token.
 - Zvuk hudby se posílá na reproduktory přes zvukový výstup macOS (Ovládací centrum), ne tímhle tlačítkem.
 - Hlasitost nad 100 %, poměr stran a posun titulků při AirPlay nejsou.
+
+## Stahování, malé okno a filtr HDR
+
+- Stahuje se původní soubor bez převodu, vždy jeden najednou. Účet musí mít na serveru povolené stahování. Soubory jsou v `~/Library/Application Support/dev.hornof.promitacka/Downloads`.
+- Malé okno je vlastní okno Corefinu. Systémový obraz v obraze neumí video z mpv zobrazit.
+- Server neumí hledat podle HDR, proto tenhle filtr počítá Corefin z načtených položek.
+- Živá TV společně sledovat nejde.
 
 ## Zkoušení živé TV bez tuneru
 

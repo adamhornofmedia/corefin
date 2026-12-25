@@ -3,7 +3,9 @@ import Foundation
 /// Co přesně pustit do přehrávače.
 public struct StreamPlan: Sendable {
     public enum Method: String, Sendable { case directPlay = "DirectPlay", directStream = "DirectStream", transcode = "Transcode" }
-    public struct ExternalSubtitle: Sendable { public var url: URL; public var title: String; public var language: String?; public var index: Int }
+    public struct ExternalSubtitle: Sendable { public var url: URL; public var title: String; public var language: String?; public var index: Int
+        public init(url: URL, title: String, language: String?, index: Int) { self.url = url; self.title = title; self.language = language; self.index = index }
+    }
 
     public var url: URL
     public var method: Method
@@ -12,6 +14,9 @@ public struct StreamPlan: Sendable {
     public var source: MediaSource
     public var playSessionId: String?
     public var subtitles: [ExternalSubtitle]
+    public init(url: URL, method: Method, headers: [String], source: MediaSource, playSessionId: String?, subtitles: [ExternalSubtitle]) {
+        self.url = url; self.method = method; self.headers = headers; self.source = source; self.playSessionId = playSessionId; self.subtitles = subtitles
+    }
 }
 
 extension JellyfinClient {
@@ -90,7 +95,9 @@ extension JellyfinClient {
 
     public enum Report: String, Sendable { case start = "", progress = "/Progress", stopped = "/Stopped" }
 
-    public func report(_ kind: Report, item: Item, plan: StreamPlan, position: Double, paused: Bool, volume: Int, muted: Bool) async {
+    /// Vrátí, jestli se hlášení k serveru dostalo.
+    @discardableResult
+    public func report(_ kind: Report, item: Item, plan: StreamPlan, position: Double, paused: Bool, volume: Int, muted: Bool) async -> Bool {
         var b: [String: Any] = ["ItemId": item.id, "PositionTicks": Int64(max(0, position) * ticksPerSecond), "PlayMethod": plan.method.rawValue]
         if let v = plan.source.id { b["MediaSourceId"] = v }
         if let v = plan.playSessionId { b["PlaySessionId"] = v }
@@ -98,10 +105,11 @@ extension JellyfinClient {
         if kind != .stopped {
             b["CanSeek"] = true; b["IsPaused"] = paused; b["IsMuted"] = muted; b["VolumeLevel"] = min(100, volume)
         }
-        _ = try? await raw("POST", "/Sessions/Playing" + kind.rawValue, json: b)
+        let sent = (try? await raw("POST", "/Sessions/Playing" + kind.rawValue, json: b)) != nil
         if kind == .stopped, plan.method == .transcode {
             _ = try? await raw("DELETE", "/Videos/ActiveEncodings", ["deviceId": identity.deviceId, "playSessionId": plan.playSessionId])
         }
+        return sent
     }
 
     public func closeLiveStream(_ id: String) async { _ = try? await raw("POST", "/LiveStreams/Close", ["liveStreamId": id]) }

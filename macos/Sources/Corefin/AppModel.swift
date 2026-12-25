@@ -23,7 +23,7 @@ enum Route: Hashable {
 }
 
 enum SidebarItem: Hashable {
-    case home, search, favorites, liveTV, library(String)
+    case home, search, favorites, liveTV, downloads, library(String)
 }
 
 @MainActor @Observable
@@ -40,7 +40,22 @@ final class AppModel {
     /// Zvýší se po každém přehrání, přehledy se podle toho obnoví.
     private(set) var refreshToken = 0
     var alert: String?
+    /// Zpráva poslaná ze serveru nebo jiného zařízení.
+    var message: String?
+    /// Otevřené okno pro přidání do kolekce.
+    var collecting: CollectionRequest?
+    /// Zvýší se po každé změně kolekcí.
+    private(set) var collectionsVersion = 0
+    var canManageCollections: Bool { user?.policy?.canManageCollections == true }
     let player = Player()
+    let sync = SyncPlay()
+    let remote = RemoteHub()
+    let downloads = Downloads()
+    /// Otevřené okno pro společné sledování nebo ovládání jiného zařízení.
+    var panel: Panel?
+    var downloadRequest: DownloadRequest?
+    var isAdministrator: Bool { user?.policy?.isAdministrator == true }
+    var canDownload: Bool { user?.policy?.enableContentDownloading != false }
 
     static let identity = DeviceIdentity(client: "Corefin", device: Host.current().localizedName ?? "Mac", deviceId: deviceId,
                                          version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")
@@ -52,7 +67,7 @@ final class AppModel {
     }()
 
     init() {
-        player.app = self
+        player.app = self; sync.app = self; remote.app = self; downloads.app = self
         if let d = UserDefaults.standard.data(forKey: "accounts") { accounts = (try? JSONDecoder().decode([Account].self, from: d)) ?? [] }
         if ProcessInfo.processInfo.environment["COREFIN_SERVER"] == nil,
            let last = UserDefaults.standard.string(forKey: "lastAccount"), let a = accounts.first(where: { $0.id == last }) { open(a) }
@@ -84,6 +99,8 @@ final class AppModel {
         client = JellyfinClient(baseURL: a.serverURL, identity: Self.identity, token: token, userId: a.userId)
         user = nil; views = []; userData = [:]; path = []; selection = .home
         UserDefaults.standard.set(a.id, forKey: "lastAccount")
+        downloads.open(account: a.id)
+        remote.start()
         Task { await reload() }
     }
 
@@ -95,6 +112,9 @@ final class AppModel {
             async let v = client.views()
             (user, views) = try await (u, v)
             refreshToken += 1
+            downloads.online()
+            // Nečekat na další pokus, když je server zjevně zpátky.
+            if !remote.connected { remote.start() }
         } catch JellyfinError.unauthorized {
             alert = String(localized: "Přihlášení vypršelo. Přihlas se prosím znovu.")
             if let a = account { forget(a) }
@@ -110,6 +130,7 @@ final class AppModel {
 
     func switchAccount() {
         player.stop()
+        sync.leave(); remote.stop(); downloads.close()
         account = nil; client = nil; user = nil; views = []
     }
 
@@ -160,6 +181,58 @@ final class AppModel {
     func togglePlayed(_ i: Item) {
         let on = data(i)?.played != true
         run { self.userData[i.id] = try await $0.setPlayed(i.id, on); self.refreshToken += 1 }
+    }
+
+    /// První kolekce na serveru založí i knihovnu Kolekce, proto se načtou znovu i knihovny.
+    func collectionsChanged() async {
+        collectionsVersion += 1
+        guard let c = client, let v = try? await c.views(), client?.userId == c.userId else { return }
+        views = v
+        // S poslední kolekcí zmizí i její knihovna.
+        if case .library(let id) = selection, !v.contains(where: { $0.id == id }) { selection = .home }
+    }
+    func removeFromCollection(_ i: Item, _ collection: Item) {
+        run { try await $0.setInCollection(collection.id, ids: [i.id], false); await self.collectionsChanged() }
+    }
+    func deleteCollection(_ i: Item) {
+        run { c in
+            if i.type == "Playlist" { try await c.raw("DELETE", "/Items/\(i.id)") } else { try await c.deleteCollection(i) }
+            if case .item(let top)? = self.path.last, top.id == i.id { self.path.removeLast() }
+            await self.collectionsChanged()
+        }
+    }
+
+    // MARK: Víc položek najednou
+
+    /// Provede změnu u všech položek po řadě. Vrátí, kolik se jich nepovedlo.
+    func markAll(_ items: [Item], _ f: @escaping (JellyfinClient, Item) async throws -> UserData) async {
+        guard let client else { return }
+        var failed = 0, last: Error?
+        for i in items {
+            do { userData[i.id] = try await f(client, i) } catch { failed += 1; last = error }
+        }
+        refreshToken += 1
+        if let last { alert = String(localized: "Nepovedlo se u \(failed) z \(items.count) položek. \(last.localizedDescription)") }
+    }
+
+    /// Alba a seriály rozepíše na soubory. U víc souborů se nejdřív zeptá, ukáže počet a velikost.
+    func download(_ items: [Item]) {
+        run { c in
+            var all: [Item] = []
+            for i in items {
+                if i.isDownloadable { all.append(i) } else if i.isContainer { all += try await self.playable(in: i, c).filter(\.isDownloadable) }
+            }
+            var seen = Set<String>()
+            all = all.filter { seen.insert($0.id).inserted && !self.downloads.has($0.id) }
+            guard !all.isEmpty else { throw JellyfinError.playback(String(localized: "Všechno už je stažené.")) }
+            if all.count == 1 { self.downloads.add(all); return }
+            var bytes: Int64 = 0
+            for n in stride(from: 0, to: all.count, by: 50) {
+                let ids = all[n..<min(n + 50, all.count)].map(\.id).joined(separator: ",")
+                bytes += try await c.items(["ids": ids, "fields": "MediaSources"]).items.reduce(0) { $0 + ($1.mediaSources?.first?.size ?? 0) }
+            }
+            self.downloadRequest = DownloadRequest(items: all, bytes: bytes)
+        }
     }
 
     func playbackFinished(_ i: Item) {
@@ -260,6 +333,11 @@ final class ImageStore: @unchecked Sendable {
     func cached(_ u: URL) -> NSImage? { cache.object(forKey: u as NSURL) }
     func load(_ u: URL) async -> NSImage? {
         if let i = cached(u) { return i }
+        if u.isFileURL {
+            guard let i = NSImage(contentsOf: u) else { return nil }
+            cache.setObject(i, forKey: u as NSURL, cost: Int(i.size.width * i.size.height * 4))
+            return i
+        }
         guard let (d, r) = try? await session.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200, let i = NSImage(data: d) else { return nil }
         cache.setObject(i, forKey: u as NSURL, cost: Int(i.size.width * i.size.height * 4))
         return i

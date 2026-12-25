@@ -20,7 +20,21 @@ final class Player {
     private(set) var cachedUntil = 0.0
     var error: String?
     /// Otevřené okno s obrazem.
-    var videoOpen = false
+    var videoOpen = false { didSet { if oldValue != videoOpen { placeWindow() } } }
+    /// Obraz je v malém okně nad ostatními aplikacemi.
+    var mini = false { didSet { if oldValue != mini { placeWindow() } } }
+    // Nastaví je hlavní okno při startu, fungují i po jeho zavření.
+    @ObservationIgnored var showWindow: (() -> Void)?
+    @ObservationIgnored var hideWindow: (() -> Void)?
+    @ObservationIgnored var showMini: ((Bool) -> Void)?
+    private func placeWindow() {
+        let small = videoOpen && mini
+        // Obraz může být jen na jednom místě, nejdřív se proto otevře nové a pak zavře staré.
+        if small { showMini?(true); hideWindow?() } else {
+            if videoOpen { showWindow?() } else { hideWindow?() }
+            showMini?(false)
+        }
+    }
     var repeatAll = false
     var rate = 1.0 { didSet { engine?.set("speed", String(rate)); if airPlay { cast.setRate(rate) } } }
     var volume = UserDefaults.standard.object(forKey: "volume") as? Double ?? 100 {
@@ -64,6 +78,9 @@ final class Player {
     var activeSegment: MediaSegment? {
         segments.first { ["Intro", "Recap", "Outro", "Commercial", "Preview"].contains($0.type ?? "") && position >= $0.start && position < $0.end - 1 }
     }
+
+    /// Společné sledování. Ovládání pak jde přes server a sem se vrátí jako příkaz pro celou skupinu.
+    private var group: SyncPlay? { app?.sync.active == true ? app?.sync : nil }
 
     // MARK: Spuštění
 
@@ -119,7 +136,17 @@ final class Player {
 
     func play(_ items: [Item], at i: Int = 0, from ticks: Int64? = nil) {
         guard items.indices.contains(i) else { return }
+        if let group {
+            if items[i].isChannel { app?.alert = String(localized: "Živá TV nejde sledovat společně. Nejdřív skupinu opusť.") } else { group.propose(items, at: i, from: ticks ?? 0) }
+            return
+        }
         if loading, error == nil, current?.id == items[i].id { return } // druhý klik na totéž
+        load(items, at: i, from: ticks)
+    }
+
+    /// Spustí frontu přímo tady, bez ohledu na skupinu.
+    func load(_ items: [Item], at i: Int, from ticks: Int64?) {
+        guard items.indices.contains(i) else { return }
         finishCurrent()
         queue = items
         index = i
@@ -127,18 +154,24 @@ final class Player {
     }
 
     func enqueue(_ items: [Item]) {
-        if queue.isEmpty { play(items) } else { queue.append(contentsOf: items) }
+        if queue.isEmpty { play(items) } else if let group { group.enqueue(items) } else { queue.append(contentsOf: items) }
     }
+    func enqueueNext(_ items: [Item]) {
+        if queue.isEmpty || group != nil { enqueue(items) } else { queue.insert(contentsOf: items, at: index + 1) }
+    }
+    /// Skupina změnila pořadí nebo obsah fronty, hraje se dál.
+    func replaceQueue(_ items: [Item], index i: Int) { if items.indices.contains(i) { queue = items; index = i } }
 
     func jump(to i: Int) {
         guard queue.indices.contains(i) else { return }
+        if let group { group.select(i); return }
         finishCurrent()
         index = i
         start(at: 0)
     }
 
-    func next() { if index + 1 < queue.count { jump(to: index + 1) } else if repeatAll, !queue.isEmpty { jump(to: 0) } }
-    func previous() { if position > 5 && !isLive || index == 0 { seek(to: 0) } else { jump(to: index - 1) } }
+    func next() { if let group { group.step(1) } else if index + 1 < queue.count { jump(to: index + 1) } else if repeatAll, !queue.isEmpty { jump(to: 0) } }
+    func previous() { if position > 5 && !isLive || index == 0 { seek(to: 0) } else if let group { group.step(-1) } else { jump(to: index - 1) } }
 
     func previousChannel() { if index > 0 { jump(to: index - 1) } }
 
@@ -154,6 +187,8 @@ final class Player {
 
     private func open(at ticks: Int64, sourceId: String?, transcode: Bool) {
         guard let item = current, let client = app?.client, let engine = makeEngine() else { return }
+        // Ve skupině se čeká na ostatní, spustí to až příkaz ze serveru.
+        if let group { holdPaused = true; rate = 1; group.willLoad() }
         generation += 1
         let g = generation
         error = nil; loading = true; buffering = false; started = false; tracksApplied = false
@@ -178,13 +213,15 @@ final class Player {
         o.audioIndex = audioChoice
         o.subtitleIndex = subtitleChoice
         o.startTicks = ticks
+        // Stažený soubor má přednost. Když nejde přehrát, zkusí se jako jindy převod na serveru.
+        let saved = viaAirPlay || transcode ? nil : app?.downloads.playable(item.id, source: sourceId)
         let profile = viaAirPlay ? airPlayProfile : profile, previous = lastReport, live = isLive
         Task {
             // Server s jediným tunerem nový kanál neotevře, dokud ten starý nepustí.
             if live { await previous?.value }
             guard g == generation else { return }
             do {
-                let p = try await client.plan(for: item, profile: profile, options: o)
+                let p = if let saved { saved.plan } else { try await client.plan(for: item, profile: profile, options: o) }
                 // Mezitím mohl uživatel přepnout jinam; otevřený tuner se musí vrátit.
                 guard g == generation else {
                     if let l = p.source.liveStreamId { await client.closeLiveStream(l) }
@@ -203,13 +240,13 @@ final class Player {
         }
         if !isLive {
             Task {
-                let s = (try? await client.segments(item.id)) ?? []
+                let s = if let saved { saved.segments } else { (try? await client.segments(item.id)) ?? [] }
                 if g == generation { segments = s }
             }
         }
+        details = saved?.item
         Task {
-            let d = try? await client.item(item.id)
-            if g == generation { details = d }
+            if let d = try? await client.item(item.id), g == generation { details = d }
         }
     }
 
@@ -217,6 +254,7 @@ final class Player {
         loading = false
         error = message
         keepAwake(false)
+        group?.failed()
     }
 
     // MARK: Události z mpv
@@ -239,6 +277,7 @@ final class Player {
         case .restarted:
             loading = false
             updateNowPlaying()
+            group?.playerReady()
         case .ended(let err):
             guard plan != nil else { return }
             if let err {
@@ -261,14 +300,14 @@ final class Player {
                 position = duration
                 finishCurrent()
                 let auto = app?.user?.configuration?.enableNextEpisodeAutoPlay ?? true
-                if hasNext && (!isVideo || auto) { next() } else { stop() }
+                if hasNext && (!isVideo || auto || group != nil) { next() } else { halt() }
             }
         case .number("time-pos", let v):
             if abs(v - position) >= 0.2 { position = v; autoSkip() }
         case .number("duration", let v): if v > 0, !isLive { duration = v }
         case .number("demuxer-cache-time", let v): if abs(v - cachedUntil) >= 1 { cachedUntil = v }
         case .flag("pause", let v): if started { paused = v; report(.progress); updateNowPlaying(); keepAwake(!v) }
-        case .flag("paused-for-cache", let v): buffering = v
+        case .flag("paused-for-cache", let v): buffering = v; group?.buffering(v)
         case .tracks(let t):
             tracks = t
             applyServerTracks()
@@ -339,6 +378,7 @@ final class Player {
 
     func switchOutput(airPlay on: Bool) {
         guard on != airPlay, current != nil else { return }
+        if on { mini = false }
         if on { rememberTracks() }
         let hold = started ? paused : holdPaused
         let at = Int64(position * ticksPerSecond), src = plan?.source.id
@@ -352,11 +392,15 @@ final class Player {
     // MARK: Ovládání
 
     func togglePause() { setPaused(!paused) }
-    private func setPaused(_ on: Bool) {
+    func setPaused(_ on: Bool) { if let group { group.requestPause(on) } else { applyPaused(on) } }
+    func applyPaused(_ on: Bool) {
         if !airPlay { engine?.set("pause", on ? "yes" : "no") } else if on { cast.player.pause() } else { cast.play(rate: rate) }
     }
-    func seek(by s: Double) { if airPlay { cast.seek(by: s) } else { engine?.command("seek", String(s), "relative") } }
-    func seek(to s: Double) {
+    func seek(by s: Double) { if group != nil { seek(to: max(0, position + s)) } else if airPlay { cast.seek(by: s) } else { engine?.command("seek", String(s), "relative") } }
+    func seek(to s: Double) { if let group { group.requestSeek(s) } else { applySeek(s) } }
+    /// Drobná změna rychlosti, kterou se dohání skupina.
+    func nudge(_ r: Double) { if !airPlay { engine?.set("speed", String(r)) } }
+    func applySeek(_ s: Double) {
         position = s
         if airPlay { cast.seek(to: s) } else { engine?.command("seek", String(s), "absolute") }
     }
@@ -379,7 +423,7 @@ final class Player {
         if s.type == "Outro", hasNext { next() } else { seek(to: s.end) }
     }
     private func autoSkip() {
-        guard started, !loading, !paused, let s = activeSegment, !skipped.contains(s) else { return }
+        guard group == nil, started, !loading, !paused, let s = activeSegment, !skipped.contains(s) else { return }
         switch s.type {
         case "Intro", "Recap": if Prefs.skipIntro { skip(s) }
         case "Outro":
@@ -405,11 +449,16 @@ final class Player {
         open(at: at, sourceId: id, transcode: false)
     }
 
+    /// Zavře přehrávač. Ze společného sledování tím odejde jen tenhle Mac.
     func stop() {
+        if let group, !queue.isEmpty { group.leave() }
+        halt()
+    }
+    func halt() {
         finishCurrent()
         generation += 1
         returnTask?.cancel(); airPlay = false; pickingRoute = false
-        queue = []; index = 0; plan = nil; videoOpen = false; error = nil; loading = false; position = 0
+        queue = []; index = 0; plan = nil; videoOpen = false; mini = false; error = nil; loading = false; position = 0
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         MPNowPlayingInfoCenter.default().playbackState = .stopped
     }
@@ -421,10 +470,13 @@ final class Player {
         guard let item = current, let p = plan, let client = app?.client else { return }
         plan = nil
         if airPlay { cast.stop() } else { engine?.command("stop") }
-        let pos = isLive ? 0 : position, wasStarted = started, vol = Int(volume), m = muted, app = app
+        let pos = isLive ? 0 : position, length = duration, live = isLive, wasStarted = started, vol = Int(volume), m = muted, app = app
         started = false
         let work = Task {
-            if wasStarted { await client.report(.stopped, item: item, plan: p, position: pos, paused: false, volume: vol, muted: m) }
+            if wasStarted {
+                let sent = await client.report(.stopped, item: item, plan: p, position: pos, paused: false, volume: vol, muted: m)
+                if !live { app?.downloads.finished(item.id, position: pos, duration: length, sent: sent) }
+            }
             if let l = p.source.liveStreamId { await client.closeLiveStream(l) }
             app?.playbackFinished(item)
         }

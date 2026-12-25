@@ -3,7 +3,12 @@
 # Klíčem je český text. Seznam textů vypisuje přímo kompilátor.
 set -e
 cd "$(dirname "$0")"
-D=.build/preklady; rm -rf $D/texty; mkdir -p $D/texty
+D=.build/preklady; mkdir -p $D/texty
+# Výpisy se ukládají podle jména souboru, stejné jméno ve dvou modulech by se přepsalo.
+dup=$(find Sources -name '*.swift' -exec basename {} \; | sort | uniq -d)
+[[ -z $dup ]] || { echo "Stejné jméno souboru ve dvou modulech: $dup"; exit 1 }
+# Nezměněné soubory se znovu nepřekládají, jejich výpisy proto zůstávají. Pryč jdou jen výpisy smazaných souborů.
+for t in $D/texty/*.stringsdata(N); do [[ -n $(find Sources -name "${t:t:r}.swift") ]] || rm "$t"; done
 swift build --scratch-path $D/build -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$PWD/$D/texty" > $D/log.txt 2>&1 || { tail -30 $D/log.txt; exit 1 }
 python3 - $D/texty <<'PY'
 import glob, json, re, subprocess, sys

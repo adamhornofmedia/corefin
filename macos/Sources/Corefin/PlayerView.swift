@@ -33,6 +33,7 @@ struct PlayerView: View {
     @LocalState private var monitor: Any?
     @LocalState private var onTop = false
     @LocalState private var channelList = false
+    @LocalState private var showGroup = false
     @AppStorage("skipStep") private var skipStep = 10.0
 
     var body: some View {
@@ -65,7 +66,7 @@ struct PlayerView: View {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
             NSCursor.setHiddenUntilMouseMoves(false)
-            if player.isVideo { player.stop() }
+            if player.isVideo, !player.mini { player.stop() }
         }
         .onChange(of: player.current?.id) { wake() }
         .navigationTitle(player.current?.title ?? String(localized: "Přehrávač"))
@@ -77,7 +78,7 @@ struct PlayerView: View {
         hideTask?.cancel()
         hideTask = Task {
             try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled, !player.paused, player.error == nil, !channelList, !player.pickingRoute, !player.casting else { return }
+            guard !Task.isCancelled, !player.paused, player.error == nil, !channelList, !showGroup, !player.pickingRoute, !player.casting else { return }
             withAnimation(.easeIn(duration: 0.3)) { showUI = false }
             setTitlebar(false)
             if window?.isKeyWindow == true { NSCursor.setHiddenUntilMouseMoves(true) }
@@ -104,6 +105,7 @@ struct PlayerView: View {
                     switch e.charactersIgnoringModifiers?.lowercased() {
                     case "f": window.toggleFullScreen(nil)
                     case "m": player.muted.toggle()
+                    case "o": if !player.airPlay { player.mini = true }
                     case "n": player.next()
                     case "p": player.previous()
                     case "s": if let g = player.activeSegment { player.skip(g) }
@@ -179,6 +181,12 @@ struct PlayerView: View {
             audioMenu
             if player.airPlay { airPlaySubtitleMenu } else { subtitleMenu }
             settingsMenu
+            if !player.isLive {
+                Button { showGroup.toggle() } label: {
+                    HStack(spacing: 4) { Image(systemName: app.sync.active ? "person.2.fill" : "person.2"); if app.sync.active { Text("\(app.sync.members.count)").font(.caption).monospacedDigit() } }
+                }.tip("Společné sledování").popover(isPresented: $showGroup) { SyncPlayView().padding(16).frame(width: 340).buttonStyle(.automatic).foregroundStyle(.primary) }
+            }
+            if !player.airPlay { icon("pip.enter", "Obraz v obraze (O)") { player.mini = true } }
             if player.queue.count > 1 { icon("list.bullet", player.isLive ? "Kanály" : "Fronta") { channelList.toggle() } }
             icon("arrow.up.left.and.arrow.down.right", "Celá obrazovka (F)") { window?.toggleFullScreen(nil) }
         }.font(.title3)
@@ -236,7 +244,7 @@ struct PlayerView: View {
         menu("gearshape", "Nastavení přehrávání") {
             Menu("Kvalita") { ForEach(SettingsView.qualities, id: \.1) { q in check(Text(q.0), player.quality == q.1) { player.setQuality(q.1) } } }
             if !player.isLive {
-                Menu("Rychlost") { ForEach([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], id: \.self) { r in check(Text(r.formatted(.number) + "×"), player.rate == r) { player.rate = r } } }
+                if !app.sync.active { Menu("Rychlost") { ForEach([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], id: \.self) { r in check(Text(r.formatted(.number) + "×"), player.rate == r) { player.rate = r } } } }
                 if let c = player.details?.chapters, !c.isEmpty {
                     Menu("Kapitoly") { ForEach(c, id: \.self) { x in let s = Double(x.startPositionTicks) / ticksPerSecond; Button("\(clock(s))  \(x.name ?? "")") { player.seek(to: s) } } }
                 }

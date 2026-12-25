@@ -6,18 +6,30 @@ struct RootView: View {
     @Environment(Player.self) private var player
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
+    @LocalState private var miniWindow = MiniPlayerWindow()
 
     var body: some View {
         @Bindable var app = app
         Group {
             if app.client == nil { LoginView() } else { browser }
         }
-        .onChange(of: player.videoOpen) { _, open in
-            if open { openWindow(id: "player") } else { dismissWindow(id: "player") }
+        .onAppear {
+            player.showWindow = { openWindow(id: "player") }
+            player.hideWindow = { dismissWindow(id: "player") }
+            player.showMini = { [miniWindow, weak app] on in if on, let app { miniWindow.show(app) } else { miniWindow.hide() } }
         }
+        .alert("Zpráva ze serveru", isPresented: Binding { app.message != nil } set: { if !$0 { app.message = nil } }) {
+            Button("OK") {}
+        } message: { Text(app.message ?? "") }
         .alert("Něco se nepovedlo", isPresented: Binding { app.alert != nil } set: { if !$0 { app.alert = nil } }) {
             Button("OK") {}
         } message: { Text(app.alert ?? "") }
+        .sheet(item: $app.collecting) { CollectionSheet(request: $0) }
+        .sheet(item: $app.panel) { PanelSheet(panel: $0) }
+        .confirmationDialog("Stáhnout víc položek?", isPresented: Binding { app.downloadRequest != nil } set: { if !$0 { app.downloadRequest = nil } }, presenting: app.downloadRequest) { r in
+            Button("Stáhnout") { app.downloads.add(r.items) }
+            Button("Zrušit", role: .cancel) {}
+        } message: { r in Text("Položek: \(r.items.count), celkem \(ByteCountFormatter.string(fromByteCount: r.bytes, countStyle: .file)).") }
     }
 
     private var browser: some View {
@@ -27,6 +39,7 @@ struct RootView: View {
                 Label("Domů", systemImage: "house").tag(SidebarItem.home)
                 Label("Hledat", systemImage: "magnifyingglass").tag(SidebarItem.search)
                 Label("Oblíbené", systemImage: "heart").tag(SidebarItem.favorites)
+                Label("Stažené", systemImage: "arrow.down.circle").tag(SidebarItem.downloads)
                 if app.liveTV != nil { Label("Živá TV", systemImage: "antenna.radiowaves.left.and.right").tag(SidebarItem.liveTV) }
                 Section("Knihovny") {
                     ForEach(app.libraries) { Label($0.title, systemImage: $0.librarySymbol).tag(SidebarItem.library($0.id)) }
@@ -47,6 +60,9 @@ struct RootView: View {
 
     private var accountMenu: some View {
         Menu {
+            Button("Společné sledování…") { app.panel = .sync }
+            Button("Ovládat jiné zařízení…") { app.panel = .devices(nil) }
+            Divider()
             Button("Přepnout účet nebo server") { app.switchAccount() }
             Button("Odhlásit") { app.signOut() }
             Divider()
@@ -62,9 +78,12 @@ struct RootView: View {
 struct SectionView: View {
     @Environment(AppModel.self) private var app
     var body: some View {
-        if let e = app.connectionError {
+        if app.selection == .downloads { DownloadsView() } else if let e = app.connectionError {
             ContentUnavailableView { Label("Server neodpovídá", systemImage: "wifi.exclamationmark") } description: { Text(e) }
-                actions: { Button("Zkusit znovu") { Task { await app.reload() } } }
+                actions: {
+                    Button("Zkusit znovu") { Task { await app.reload() } }
+                    if !app.downloads.list.isEmpty { Button("Otevřít stažené") { app.selection = .downloads } }
+                }
         } else {
             switch app.selection {
             case .search: SearchView()

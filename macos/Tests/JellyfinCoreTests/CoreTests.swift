@@ -70,3 +70,60 @@ private let channel = try! decode(#"{"Id":"k","Type":"TvChannel","MediaType":"Vi
     #expect(try a(#"{"Id":"1","Type":"Book","Name":"Krakatit","Path":"D:\\Knihy\\Karel Čapek\\Krakatit\\Krakatit.epub"}"#) == "Karel Čapek")
     #expect(try a(#"{"Id":"1","Type":"Book","Name":"Krakatit","Path":"/d/Knihy/Krakatit.epub"}"#) == nil)
 }
+
+@Test func collections() throws {
+    func ok(_ s: String) throws -> Bool { try decode(s, Item.self).isDeletableCollection }
+    #expect(try ok(#"{"Id":"1","Type":"BoxSet","CanDelete":true,"Path":"/config/data/collections/Matrix [boxset]"}"#))
+    #expect(try ok(#"{"Id":"1","Type":"BoxSet","CanDelete":true,"Path":"C:\\ProgramData\\Jellyfin\\Server\\data\\collections\\Matrix [boxset]"}"#))
+    // Složka přímo v knihovně obsahuje filmy, ty se smazat nesmí.
+    #expect(try !ok(#"{"Id":"1","Type":"BoxSet","CanDelete":true,"Path":"/media/Filmy/Matrix [boxset]"}"#))
+    #expect(try !ok(#"{"Id":"1","Type":"BoxSet","CanDelete":true}"#))
+    #expect(try !ok(#"{"Id":"1","Type":"Movie","CanDelete":true,"Path":"/x/collections/a.mkv"}"#))
+    func may(_ s: String) throws -> Bool { try decode(s, UserInfo.Policy.self).canManageCollections }
+    #expect(try may(#"{"IsAdministrator":true,"EnableCollectionManagement":false}"#))
+    #expect(try !may(#"{"IsAdministrator":false,"EnableCollectionManagement":false}"#))
+    #expect(try may("{}"))
+}
+
+@Test func socket() throws {
+    let r = c.socketRequest
+    #expect(r.url?.absoluteString == "wss://doma.example/jf/socket?deviceId=d1")
+    #expect(r.value(forHTTPHeaderField: "Authorization")?.contains("TAJNE") == true)
+    let (t, d) = try #require(JellyfinClient.parseMessage(Data(#"{"MessageType":"GeneralCommand","Data":{"Name":"SetVolume","Arguments":{"Volume":"7"}}}"#.utf8)))
+    let g = try JellyfinClient.decoder.decode(GeneralCommand.self, from: d)
+    #expect(t == "GeneralCommand" && g.name == "SetVolume" && g.argument("Volume") == "7" && g.argument("Jiny") == nil)
+    #expect(JellyfinClient.parseMessage(Data(#"{"MessageType":"KeepAlive"}"#.utf8))?.0 == "KeepAlive")
+    #expect(JellyfinClient.parseMessage(Data("nesmysl".utf8)) == nil)
+}
+
+@Test func serverClock() {
+    var k = ServerClock()
+    #expect(!k.isReady && k.offset == 0)
+    k.add(100, 105.4, 105.4, 101)   // pomalá, nesouměrná odezva
+    k.add(200, 205.05, 205.05, 200.1)
+    #expect(abs(k.offset - 5) < 0.001 && abs(k.ping - 0.05) < 0.001)
+    let s = Date(timeIntervalSince1970: 1000)
+    #expect(abs(k.local(s).timeIntervalSince1970 - 995) < 0.001 && abs(k.server(k.local(s)).timeIntervalSince(s)) < 0.001)
+}
+
+@Test func syncMessages() throws {
+    let when = Date(timeIntervalSince1970: 1_766_430_000)
+    func cmd(_ n: String) throws -> SyncCommand { try decode(#"{"GroupId":"g","PlaylistItemId":"p","When":"2025-12-22T19:00:00.0000000Z","PositionTicks":100000000,"Command":"\#(n)"}"#) }
+    #expect(try cmd("Unpause").position(at: when.addingTimeInterval(3)) == 13)
+    #expect(try cmd("Unpause").position(at: when.addingTimeInterval(-3)) == 10)
+    #expect(try cmd("Pause").position(at: when.addingTimeInterval(3)) == 10)
+    func up(_ s: String) -> SyncUpdate? { SyncUpdate(Data(s.utf8)) }
+    guard case .queue(let q)? = up(#"{"GroupId":"g","Type":"PlayQueue","Data":{"Reason":"NewPlaylist","LastUpdate":"2025-12-22T19:00:00Z","Playlist":[{"ItemId":"a","PlaylistItemId":"p"}],"PlayingItemIndex":0,"StartPositionTicks":0,"IsPlaying":true}}"#) else { Issue.record("fronta"); return }
+    #expect(q.playlist == [.init(itemId: "a", playlistItemId: "p")])
+    guard case .state("Waiting")? = up(#"{"Type":"StateUpdate","Data":{"State":"Waiting","Reason":"Seek"}}"#) else { Issue.record("stav"); return }
+    guard case .userJoined("druhy")? = up(#"{"Type":"UserJoined","Data":"druhy"}"#) else { Issue.record("uživatel"); return }
+    #expect(up(#"{"Type":"Neznamy","Data":null}"#) == nil && up("x") == nil)
+}
+
+@Test func batchesAndKinds() throws {
+    let ids = (0..<120).map(String.init), parts = JellyfinClient.chunks(ids)
+    #expect(parts.count == 3 && parts.joined(separator: ",").split(separator: ",").map(String.init) == ids && JellyfinClient.chunks([]).isEmpty)
+    func hdr(_ r: String) throws -> Bool { try decode(#"{"Id":"1","Type":"Movie","MediaStreams":[{"Index":0,"Type":"Video","VideoRange":"\#(r)"}]}"#, Item.self).isHDR }
+    #expect(try hdr("HDR") && !hdr("SDR"))
+    #expect(film.isDownloadable && film.fitsPlaylist && !channel.isDownloadable && !channel.fitsPlaylist)
+}

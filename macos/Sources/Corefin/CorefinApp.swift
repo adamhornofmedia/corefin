@@ -39,7 +39,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             // Server má dostat poslední pozici, ale nedostupný server nesmí ukončení zdržet.
             await withTaskGroup(of: Void.self) { g in
-                g.addTask { await app.player.shutdown() }
+                g.addTask {
+                    let busy = await app.downloads.suspend()
+                    await app.player.shutdown()
+                    // Chvilka na uložení místa, odkud se bude stahovat dál.
+                    if busy { try? await Task.sleep(for: .milliseconds(300)) }
+                }
                 g.addTask { try? await Task.sleep(for: .seconds(3)) }
                 await g.next()
                 g.cancelAll()

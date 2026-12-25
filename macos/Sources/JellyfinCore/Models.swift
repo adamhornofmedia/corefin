@@ -24,6 +24,13 @@ public struct UserInfo: Codable, Sendable {
     public struct Policy: Codable, Sendable {
         public var enableLiveTvAccess: Bool?
         public var enableLiveTvManagement: Bool?
+        public var isAdministrator: Bool?
+        public var enableCollectionManagement: Bool?
+        public var enableContentDownloading: Bool?
+        /// CreateAndJoinGroups, JoinGroups, None
+        public var syncPlayAccess: String?
+        /// Starší servery právo na kolekce neznají a dovolí je každému.
+        public var canManageCollections: Bool { isAdministrator == true || enableCollectionManagement != false }
     }
     public var id: String
     public var name: String
@@ -55,6 +62,7 @@ public struct UserData: Codable, Hashable, Sendable {
     public var unplayedItemCount: Int?
     public var isFavorite: Bool?
     public var played: Bool?
+    public var lastPlayedDate: Date?
     public init() {}
 }
 
@@ -183,6 +191,9 @@ public struct Item: Codable, Hashable, Identifiable, Sendable {
     public var container: String?
     public var path: String?
     public var canDownload: Bool?
+    public var canDelete: Bool?
+    /// Místo v playlistu, stejná skladba v něm může být víckrát.
+    public var playlistItemId: String?
     public var hasLyrics: Bool?
     public var status: String?
     // Živá TV
@@ -213,6 +224,18 @@ extension Item {
     public var isProgram: Bool { type == "Program" || type == "LiveTvProgram" }
     public var isPhoto: Bool { type == "Photo" }
     public var isBook: Bool { type == "Book" }
+    public var isHDR: Bool { (mediaStreams ?? mediaSources?.first?.mediaStreams ?? []).contains { $0.type == "Video" && $0.videoRange == "HDR" } }
+    public var fitsPlaylist: Bool {
+        ["Movie", "Series", "Season", "Episode", "Video", "MusicVideo", "Audio", "MusicAlbum", "MusicArtist"].contains(type)
+    }
+    public var isDownloadable: Bool { ["Movie", "Episode", "Video", "MusicVideo", "Audio"].contains(type) }
+    public var fitsCollection: Bool {
+        ["Movie", "Series", "Season", "Episode", "Video", "MusicVideo", "MusicAlbum", "MusicArtist", "Book", "AudioBook"].contains(type)
+    }
+    /// Kolekci založenou na serveru lze smazat bez obav. Složka „[boxset]“ v knihovně ale obsahuje samotné filmy a smazaly by se s ní.
+    public var isDeletableCollection: Bool {
+        type == "BoxSet" && canDelete == true && (path ?? "").split(whereSeparator: { $0 == "/" || $0 == "\\" }).dropLast().last == "collections"
+    }
     /// Autor z metadat, jinak ze složky (Autor/Kniha.epub nebo Autor/Kniha/Kniha.epub).
     public func author(library: String? = nil) -> String? {
         let named = (people ?? []).filter { $0.type == "Author" }.compactMap(\.name)
@@ -256,6 +279,7 @@ public final class Box<T: Codable & Hashable & Sendable>: Codable, Hashable, Sen
 }
 
 public struct MediaSegment: Decodable, Sendable, Hashable {
+    public init(type: String?, startTicks: Int64, endTicks: Int64) { self.type = type; self.startTicks = startTicks; self.endTicks = endTicks }
     public var type: String?
     public var startTicks: Int64
     public var endTicks: Int64
@@ -280,4 +304,12 @@ public struct TimerInfo: Decodable, Sendable, Identifiable, Hashable {
     public var startDate: Date?
     public var endDate: Date?
     public var seriesTimerId: String?
+}
+
+public struct LibraryFilters: Decodable, Sendable {
+    public struct Language: Decodable, Sendable, Hashable { public var name: String?; public var value: String }
+    public var genres: [NameId]?
+    /// Starší servery je neposílají, filtr podle jazyka se pak nenabízí.
+    public var audioLanguages: [Language]?
+    public var subtitleLanguages: [Language]?
 }

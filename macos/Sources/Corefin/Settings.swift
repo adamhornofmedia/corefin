@@ -8,6 +8,8 @@ enum Prefs {
     static var skipStep: Double { d.object(forKey: "skipStep") as? Double ?? 10 }
     static var skipIntro: Bool { d.bool(forKey: "skipIntro") }
     static var skipOutro: Bool { d.bool(forKey: "skipOutro") }
+    /// Povoluje ovládání z jiných zařízení, dokud to uživatel nevypne.
+    static var remoteControl: Bool { d.object(forKey: "remoteControl") as? Bool ?? true }
     static var openFullscreen: Bool { d.bool(forKey: "openFullscreen") }
     static var airPlayBitrate: Int? { let v = d.integer(forKey: "airPlayBitrate"); return v > 0 ? v : nil }
     static var subScale: Double {
@@ -83,6 +85,7 @@ private struct PlaybackSettings: View {
     @AppStorage("skipOutro") private var skipOutro = false
     @AppStorage("openFullscreen") private var openFullscreen = false
     @AppStorage("airPlayBitrate") private var airPlayBitrate = 0
+    @AppStorage("remoteControl") private var remoteControl = true
     var body: some View {
         @Bindable var player = player
         Form {
@@ -97,6 +100,10 @@ private struct PlaybackSettings: View {
             Section {
                 Picker("Délka skoku", selection: $skipStep) { ForEach([5.0, 10, 15, 30], id: \.self) { Text("\(Int($0)) s").tag($0) } }
                 Toggle("Otevírat video na celou obrazovku", isOn: $openFullscreen)
+            }
+            Section {
+                Toggle("Povolit ovládání z jiných zařízení", isOn: $remoteControl).onChange(of: remoteControl) { Task { await app.remote.announce() } }
+                Note("Tenhle Mac se pak ukáže v ostatních aplikacích pro Jellyfin a půjde na něm odtamtud pouštět video a hudba.")
             }
             Section("Nejvyšší datový tok") {
                 Picker("Na tomhle Macu", selection: $player.maxBitrate) { ForEach(SettingsView.qualities, id: \.1) { Text($0.0).tag($0.1) } }

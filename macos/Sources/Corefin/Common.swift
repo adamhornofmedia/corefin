@@ -102,6 +102,7 @@ extension View {
 
 struct ItemMenu: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.openCollection) private var collection
     let item: Item
     var body: some View {
         if !item.isPhoto && !item.isBook && item.type != "Person" { Button("Přehrát") { app.play(item) } }
@@ -112,6 +113,17 @@ struct ItemMenu: View {
         if ["Movie", "Episode", "Series", "Season", "Video"].contains(item.type) {
             Button(app.data(item)?.played == true ? "Označit jako nezhlédnuté" : "Označit jako zhlédnuté") { app.togglePlayed(item) }
         }
+        if app.canManageCollections, item.fitsCollection {
+            Button("Přidat do kolekce…") { app.collecting = CollectionRequest(items: [item]) }
+        }
+        if item.fitsPlaylist { Button("Přidat do playlistu…") { app.collecting = CollectionRequest(items: [item], playlist: true) } }
+        if app.canManageCollections, let collection {
+            Button("Odebrat z kolekce") { app.removeFromCollection(item, collection) }
+        }
+        if app.canDownload, item.isDownloadable || ["Series", "Season", "MusicAlbum", "Playlist", "BoxSet"].contains(item.type) {
+            if app.downloads.has(item.id) { Button("Smazat z Macu") { app.downloads.remove([item.id]) } } else { Button("Stáhnout") { app.download([item]) } }
+        }
+        if item.isDownloadable || item.isChannel { Button("Přehrát na jiném zařízení…") { app.panel = .devices(item) } }
         if let s = item.seriesId, item.type == "Episode" {
             Button("Přejít na seriál") { app.run { c in app.path.append(.item(try await c.item(s))) } }
         }
@@ -141,6 +153,9 @@ struct Card: View {
                         }
                     }
                     .overlay(alignment: .topTrailing) { badge(d) }
+                    .overlay(alignment: .topLeading) {
+                        if app.downloads.isDone(item.id) { Image(systemName: "arrow.down").font(.caption.bold()).padding(5).background(.regularMaterial, in: .circle).padding(6).help("Stažené") }
+                    }
                     .clipShape(.rect(cornerRadius: 8))
                     .contentShape(.rect)
             }

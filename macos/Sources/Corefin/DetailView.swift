@@ -13,12 +13,13 @@ struct DetailView: View {
         case "TvChannel", "LiveTvChannel": ChannelDetail(channel: item)
         case "Program", "LiveTvProgram":
             ScrollView { ProgramDetail(program: item).padding(24).frame(maxWidth: .infinity, alignment: .leading) }.navigationTitle(item.title)
-        case "MusicAlbum", "Playlist": AlbumView(item: item)
+        case "MusicAlbum": AlbumView(item: item)
+        case "Playlist": PlaylistView(playlist: item)
         case "MusicArtist": ArtistView(artist: item)
         case "Season" where item.seriesId != nil:
             Loader { try await $0.item(item.seriesId!) } content: { TitleView(item: $0, season: item.id) }
         default:
-            Loader(app.refreshToken) { try await $0.item(item.id) } content: { TitleView(item: $0, season: nil) }
+            Loader([AnyHashable(app.refreshToken), AnyHashable(app.collectionsVersion)]) { try await $0.item(item.id) } content: { TitleView(item: $0, season: nil) }
         }
     }
 }
@@ -35,7 +36,7 @@ struct TitleView: View {
             VStack(alignment: .leading, spacing: 28) {
                 header
                 if item.type == "Series" { SeasonsView(series: item, initial: season) }
-                if item.type == "BoxSet" { related("V kolekci") { try await $0.items(["parentId": item.id, "sortBy": "PremiereDate"]).items } }
+                if item.type == "BoxSet" { CollectionContent(collection: item) }
                 people
                 if ["Movie", "Series"].contains(item.type) { related("Podobné") { try await $0.similar(item.id) } }
                 technical
@@ -104,6 +105,15 @@ struct TitleView: View {
             }
             Button { app.toggleFavorite(item) } label: { Image(systemName: d?.isFavorite == true ? "heart.fill" : "heart") }
                 .tip(d?.isFavorite == true ? "Odebrat z oblíbených" : "Přidat k oblíbeným")
+            if app.canManageCollections, item.fitsCollection {
+                Button { app.collecting = CollectionRequest(items: [item]) } label: { Image(systemName: "rectangle.stack.badge.plus") }.tip("Přidat do kolekce…")
+            }
+            if app.canDownload, item.isDownloadable || ["Series", "BoxSet"].contains(item.type) {
+                if app.downloads.has(item.id) {
+                    Button { app.selection = .downloads } label: { Image(systemName: app.downloads.isDone(item.id) ? "arrow.down.circle.fill" : "arrow.down.circle.dotted") }.tip("Zobrazit stažené")
+                } else { Button { app.download([item]) } label: { Image(systemName: "arrow.down.circle") }.tip("Stáhnout") }
+            }
+            if item.type == "BoxSet" { EditMenu(item: item, canRename: false, canDelete: app.canManageCollections && item.isDeletableCollection) }
         }.controlSize(.large)
     }
 
@@ -232,7 +242,6 @@ struct AlbumView: View {
     let item: Item
     var body: some View {
         Loader(item.id) { c in
-            if item.type == "Playlist" { return try await c.get("/Playlists/\(item.id)/Items", ["userId": c.userId], as: ItemsResult<Item>.self).items }
             return try await c.items(["parentId": item.id, "sortBy": "ParentIndexNumber,IndexNumber,SortName"]).items
         } content: { tracks in
             ScrollView {
@@ -249,12 +258,14 @@ struct AlbumView: View {
                                 Button { player.play(tracks) } label: { Label("Přehrát", systemImage: "play.fill") }.buttonStyle(.borderedProminent)
                                 Button { player.play(tracks.shuffled()) } label: { Label("Zamíchat", systemImage: "shuffle") }
                                 Button { app.toggleFavorite(item) } label: { Image(systemName: app.data(item)?.isFavorite == true ? "heart.fill" : "heart") }.tip("Oblíbené")
+                                Button { app.collecting = CollectionRequest(items: [item], playlist: true) } label: { Image(systemName: "text.badge.plus") }.tip("Přidat do playlistu…")
+                                if app.canDownload { Button { app.download([item]) } label: { Image(systemName: "arrow.down.circle") }.tip("Stáhnout") }
                             }.controlSize(.large).disabled(tracks.isEmpty)
                         }
                     }
                     LazyVStack(spacing: 0) {
                         ForEach(Array(tracks.enumerated()), id: \.offset) { n, t in
-                            TrackRow(item: t, number: item.type == "Playlist" ? n + 1 : t.indexNumber ?? n + 1) { player.play(tracks, at: n) }
+                            TrackRow(item: t, number: t.indexNumber ?? n + 1) { player.play(tracks, at: n) }
                             Divider()
                         }
                     }
